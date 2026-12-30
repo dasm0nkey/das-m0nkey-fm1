@@ -345,6 +345,7 @@ float synth_get_loop_progress(int voice_idx) {
 bool synth_is_burst_active(void) {
     return burst.active_samples > 0;
 }
+
 void synth_clear_all(void) {
     for (int i = 0; i < MAX_VOICES; i++) {
         voices[i].active = false;
