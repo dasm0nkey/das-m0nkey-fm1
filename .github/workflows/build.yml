@@ -77,10 +77,13 @@ jobs:
           chmod +x felucca-ref/tools/get_toolchain.sh
           felucca-ref/tools/get_toolchain.sh ~/.jieli/toolchain
 
-      - name: Build hwtest.bin
+      - name: Fetch JieLi pi32v2 toolchain
         run: |
-          JIELI_TOOLCHAIN=~/.jieli/toolchain felucca-bsp/examples/hwtest/build.sh
-          ls -lh felucca-bsp/examples/hwtest/build/
+          chmod +x felucca-ref/tools/get_toolchain.sh
+          cat felucca-ref/tools/get_toolchain.sh
+          felucca-ref/tools/get_toolchain.sh ~/.jieli/toolchain
+          echo "=== Contents of ~/.jieli/toolchain ==="
+          find ~/.jieli -maxdepth 4 -name "clang" -o -type d | head -n 40
 
       - name: Upload hwtest artifact
         uses: actions/upload-artifact@v4
