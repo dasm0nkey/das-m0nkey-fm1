@@ -237,7 +237,7 @@
 
     document.getElementById("startBtn").addEventListener("click", async () => {
       if (audioCtx) return;
-      mod = await createModule ? createModule() : Module;
+      mod = (typeof createModule === "function") ? await createModule() : Module;
       mod._wasm_init();
 
       // Sync initial knob values
