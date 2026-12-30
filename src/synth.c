@@ -200,6 +200,12 @@ static inline float process_data_burst(float noise_knob) {
 // Gentle one-pole low-pass filter state for warm analog "hum"
 static float lp_state = 0.0f;
 
+// Lightweight dreamy tape-delay buffer (~0.37s at 44.1 kHz)
+#define DELAY_BUF_SIZE 16384
+static float    delay_buf[DELAY_BUF_SIZE];
+static uint32_t delay_write_idx = 0;
+static float    delay_lp_state  = 0.0f;
+
 void synth_process(float *out_buffer, uint32_t num_samples) {
     uint32_t crush_step = 1 + (uint32_t)(params.bit_crush * 7.0f);
     float    mod_index  = 0.6f + (params.fm_grit * 5.5f); // Always has a warm base hum
@@ -256,6 +262,20 @@ void synth_process(float *out_buffer, uint32_t num_samples) {
         // Smooth out the harsh digital edge with the low-pass filter
         lp_state += (mix - lp_state) * lp_cutoff;
         float filtered_mix = lp_state;
+        // Dreamy tape delay with gentle darkening (high-cut in the feedback path)
+        float delay_read = delay_buf[delay_write_idx];
+        delay_lp_state += (delay_read - delay_lp_state) * 0.25f;
+
+        // Drift knob (params.drift) subtly deepens the echo feedback
+        float feedback = 0.35f + (params.drift * 0.30f);
+        delay_buf[delay_write_idx] = filtered_mix + (delay_lp_state * feedback);
+
+        if (++delay_write_idx >= DELAY_BUF_SIZE) {
+            delay_write_idx = 0;
+        }
+
+        // Blend dry hum with the dreamy wet tail
+        filtered_mix = (filtered_mix * 0.72f) + (delay_lp_state * 0.38f);
 
         // Add CRT noise floor + occasional dial-up data bursts AFTER the filter
         filtered_mix += fast_noise() * params.noise_floor * 0.06f;
