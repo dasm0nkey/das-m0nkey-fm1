@@ -205,7 +205,13 @@ static float lp_state = 0.0f;
 static float    delay_buf[DELAY_BUF_SIZE];
 static uint32_t delay_write_idx = 0;
 static float    delay_lp_state  = 0.0f;
-
+// Lightweight dreamy tape-delay buffer (~0.37s at 44.1 kHz)
+#define DELAY_BUF_SIZE 16384
+static float    delay_buf[DELAY_BUF_SIZE];
+static uint32_t delay_write_idx = 0;
+static float    delay_lp_state  = 0.0f;
+static float    warble_phase    = 0.0f;
+// Slow LFO for tape wobble
 void synth_process(float *out_buffer, uint32_t num_samples) {
     uint32_t crush_step = 1 + (uint32_t)(params.bit_crush * 7.0f);
     float    mod_index  = 0.6f + (params.fm_grit * 5.5f); // Always has a warm base hum
@@ -266,7 +272,34 @@ void synth_process(float *out_buffer, uint32_t num_samples) {
         float delay_read = delay_buf[delay_write_idx];
         delay_lp_state += (delay_read - delay_lp_state) * 0.25f;
 
-        // Drift knob (params.drift) subtly deepens the echo feedback
+// --- Tape Delay with Subtle Warble ---
+        // Adjust echo length here (must be less than DELAY_BUF_SIZE - 100):
+        //   8000  = ~0.18s (tight shimmer)
+        //   12000 = ~0.27s (warm room echo)
+        //   15500 = ~0.35s (long liminal tail)
+        float base_delay_samples = 14000.0f;
+
+        // Subtle tape warble LFO (0.35 Hz drift, ±18 samples wobble)
+        warble_phase += (TWO_PI * 0.35f) / SAMPLE_RATE;
+        if (warble_phase >= TWO_PI) warble_phase -= TWO_PI;
+        float wobble_depth = 18.0f + (params.drift * 22.0f); // DRF knob deepens the wobble
+        float read_offset  = base_delay_samples + sinf(warble_phase) * wobble_depth;
+
+        // Calculate fractional read position for smooth, click-free warble
+        float read_pos = (float)delay_write_idx - read_offset;
+        while (read_pos < 0.0f) read_pos += (float)DELAY_BUF_SIZE;
+
+        uint32_t idx0 = (uint32_t)read_pos % DELAY_BUF_SIZE;
+        uint32_t idx1 = (idx0 + 1) % DELAY_BUF_SIZE;
+        float    frac = read_pos - (float)((uint32_t)read_pos);
+
+        // Linear interpolation between samples keeps the pitch wobble smooth
+        float delay_read = delay_buf[idx0] * (1.0f - frac) + delay_buf[idx1] * frac;
+
+        // Darkness control (0.12f = very dark/muffled fog, 0.50f = brighter tape)
+        delay_lp_state += (delay_read - delay_lp_state) * 0.22f;
+
+        // Feedback / echo decay length (DRF knob extends the tail)
         float feedback = 0.35f + (params.drift * 0.30f);
         delay_buf[delay_write_idx] = filtered_mix + (delay_lp_state * feedback);
 
@@ -274,7 +307,7 @@ void synth_process(float *out_buffer, uint32_t num_samples) {
             delay_write_idx = 0;
         }
 
-        // Blend dry hum with the dreamy wet tail
+        // Blend dry hum with the warbled wet tail
         filtered_mix = (filtered_mix * 0.72f) + (delay_lp_state * 0.38f);
 
         // Add CRT noise floor + occasional dial-up data bursts AFTER the filter
