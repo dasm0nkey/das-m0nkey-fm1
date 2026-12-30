@@ -59,18 +59,31 @@ jobs:
           repository: hugelton/felucca-bsp
           path: felucca-bsp
 
+      - name: Checkout Felucca (for get_toolchain.sh)
+        uses: actions/checkout@v4
+        with:
+          repository: hugelton/Felucca
+          path: felucca-ref
+          sparse-checkout: |
+            tools/get_toolchain.sh
+
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential python3 python3-pip
+          sudo apt-get install -y build-essential python3 python3-pip curl tar xz-utils
 
-      - name: Inspect felucca-bsp layout
+      - name: Fetch JieLi pi32v2 toolchain
         run: |
-          echo "=== examples/hwtest ==="
-          ls -la felucca-bsp/examples/hwtest
-          echo "=== boards/fm1 ==="
-          ls -la felucca-bsp/boards/fm1
-          echo "=== tools/get_sdk.sh ==="
-          cat felucca-bsp/tools/get_sdk.sh
-          echo "=== hwtest Makefile/build ==="
-          find felucca-bsp/examples/hwtest -maxdepth 2 -type f \( -name "Makefile" -o -name "*.sh" -o -name "README*" \) -exec head -n 80 {} +
+          chmod +x felucca-ref/tools/get_toolchain.sh
+          felucca-ref/tools/get_toolchain.sh ~/.jieli/toolchain
+
+      - name: Build hwtest.bin
+        run: |
+          JIELI_TOOLCHAIN=~/.jieli/toolchain felucca-bsp/examples/hwtest/build.sh
+          ls -lh felucca-bsp/examples/hwtest/build/
+
+      - name: Upload hwtest artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: fm1-hwtest-bin
+          path: felucca-bsp/examples/hwtest/build/*.bin
