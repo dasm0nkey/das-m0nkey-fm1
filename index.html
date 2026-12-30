@@ -236,7 +236,7 @@
       requestAnimationFrame(drawOLED);
     }
 
-    document.getElementById("startBtn").addEventListener("click", async () => {
+document.getElementById("startBtn").addEventListener("click", async () => {
       if (audioCtx) return;
       mod = (typeof createModule === "function") ? await createModule() : Module;
       mod._wasm_init();
@@ -258,7 +258,6 @@
         mod._wasm_shift_octave(1);
         document.getElementById("octLabel").textContent = "Base Octave: O" + octave;
       });
-// <-- PASTE the clearAll block RIGHT HERE -->
 
       audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 44100 });
       scriptNode = audioCtx.createScriptProcessor(1024, 0, 1);
@@ -274,6 +273,24 @@
       btn.textContent = "Audio Running";
       btn.disabled = true;
       drawOLED();
+    });
+
+    // CLEAR button + Escape key (always bound outside startBtn)
+    function clearAll() {
+      if (mod && typeof mod._wasm_clear_all === "function") {
+        mod._wasm_clear_all();
+      }
+      document.querySelectorAll(".key.active, .key.latched").forEach((k) => {
+        k.classList.remove("active", "latched");
+      });
+    }
+
+    const clearBtn = document.getElementById("clearBtn");
+    if (clearBtn) {
+      clearBtn.addEventListener("click", clearAll);
+    }
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") clearAll();
     });
   </script>
 </body>
