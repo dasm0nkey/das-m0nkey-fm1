@@ -148,20 +148,4 @@ void oled_ui_render(
     bsp_oled_flush();
 }
 
-    // Thin baseline across the bottom of the OLED (y = 61)
-    bsp_oled_draw_hline(0, 61, 128, 1);
-
-    if (any_active || burst_active) {
-        // Draw a minimal scanning pulse dot that speeds up during dial-up bursts
-        int speed = burst_active ? 5 : 2;
-        int px = (int)((ui_tick * speed) % 124);
-        int pw = burst_active ? 10 : 4;
-        bsp_oled_fill_rect(px, 59, pw, 4, 1);
-    }
-
-    // Small corner indicator block that flickers on dial-up bursts
-    if (burst_active) {
-        bsp_oled_fill_rect(120, 2, 6, 6, 1);
-    }
-    bsp_oled_flush();
-}
+   
