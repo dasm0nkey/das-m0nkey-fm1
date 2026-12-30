@@ -1,0 +1,33 @@
+name: Build Browser Emulator
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-emulator:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Emscripten
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: latest
+
+      - name: Compile WebAssembly Emulator
+        run: |
+          mkdir -p emulator
+          emcc src/synth.c src/oled_ui.c src/wasm_main.c \
+            -Isrc -O2 -s WASM=1 \
+            -s EXPORTED_FUNCTIONS='["_wasm_init","_wasm_set_knob","_wasm_toggle_key","_wasm_shift_octave","_wasm_render_audio","_wasm_get_fb","_malloc","_free"]' \
+            -s EXPORTED_RUNTIME_METHODS='["HEAPF32","HEAPU8"]' \
+            -o emulator/synth.js
+
+      - name: Upload browser emulator bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: das-m0nkey-web-emulator
+          path: emulator/
