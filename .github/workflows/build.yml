@@ -3,31 +3,46 @@ name: Build Browser Emulator
 on:
   push:
     branches: [ main ]
+    paths:
+      - 'src/**'
+      - '.github/workflows/build.yml'
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build-emulator:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
+      - name: Checkout repo
         uses: actions/checkout@v4
 
       - name: Setup Emscripten
         uses: mymindstorm/setup-emsdk@v14
-        with:
-          version: latest
 
       - name: Compile WebAssembly Emulator
         run: |
           mkdir -p emulator
           emcc src/synth.c src/oled_ui.c src/wasm_main.c \
-            -Isrc -O2 -s WASM=1 \
-            -s EXPORTED_FUNCTIONS='["_wasm_init","_wasm_set_knob","_wasm_toggle_key","_wasm_shift_octave","_wasm_render_audio","_wasm_get_fb","_malloc","_free"]' \
-            -s EXPORTED_RUNTIME_METHODS='["HEAPF32","HEAPU8"]' \
+            -Isrc -O2 \
+            -s WASM=1 \
+            -s EXPORTED_FUNCTIONS='["_wasm_init","_wasm_render_audio","_wasm_note_on","_wasm_note_off","_wasm_set_param","_wasm_get_oled_buffer","_malloc","_free"]' \
+            -s EXPORTED_RUNTIME_METHODS='["ccall","cwrap","HEAPU8","HEAPF32"]' \
             -o emulator/synth.js
 
-      - name: Upload browser emulator bundle
+      - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: das-m0nkey-web-emulator
           path: emulator/
+
+      - name: Auto-update synth.js and synth.wasm for GitHub Pages
+        run: |
+          cp emulator/synth.js ./synth.js
+          cp emulator/synth.wasm ./synth.wasm
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add synth.js synth.wasm
+          git diff --cached --quiet || git commit -m "chore: auto-rebuild wasm emulator"
+          git push
