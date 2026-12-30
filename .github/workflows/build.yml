@@ -66,11 +66,11 @@ jobs:
 
       - name: Inspect felucca-bsp layout
         run: |
-          echo "=== boards ==="
-          ls -la felucca-bsp/boards
-          echo "=== examples ==="
-          ls -la felucca-bsp/examples
-          echo "=== tools ==="
-          ls -la felucca-bsp/tools
-          echo "=== README (first 120 lines) ==="
-          head -n 120 felucca-bsp/README.md
+          echo "=== examples/hwtest ==="
+          ls -la felucca-bsp/examples/hwtest
+          echo "=== boards/fm1 ==="
+          ls -la felucca-bsp/boards/fm1
+          echo "=== tools/get_sdk.sh ==="
+          cat felucca-bsp/tools/get_sdk.sh
+          echo "=== hwtest Makefile/build ==="
+          find felucca-bsp/examples/hwtest -maxdepth 2 -type f \( -name "Makefile" -o -name "*.sh" -o -name "README*" \) -exec head -n 80 {} +
