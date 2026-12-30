@@ -145,10 +145,7 @@ void synth_set_params(float grit, float drift, float crush, float noise) {
     params.noise_floor = noise;
 }
 
-void synth_clear_all(void) {
-    for (int i = 0; i < MAX_VOICES; i++) {
-        voices[i].active = false;
-    }
+
 }
 
 static inline float process_data_burst(float noise_knob) {
