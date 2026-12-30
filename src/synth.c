@@ -351,3 +351,10 @@ void synth_clear_all(void) {
         voices[i].env    = 0.0f;
     }
 }
+
+int synth_any_voice_active(void) {
+    for (int i = 0; i < MAX_VOICES; i++) {
+        if (voices[i].active) return 1;
+    }
+    return 0;
+}
