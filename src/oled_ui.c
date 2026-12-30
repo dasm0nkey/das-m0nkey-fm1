@@ -132,6 +132,13 @@ void oled_ui_render(
         if (active[i]) any_active = 1;
     }
 
+    // --- Subtle bottom activity / pulse strip ---
+    static uint32_t ui_tick = 0;
+    ui_tick++;
+
+    int any_active   = 1; // Set to 1 so the pulse strip animates when audio runs
+    int burst_active = 0; // Toggle to 1 when dial-up bursts are wired in
+
     // Thin baseline across the bottom of the OLED (y = 61)
     bsp_oled_draw_hline(0, 61, 128, 1);
 
