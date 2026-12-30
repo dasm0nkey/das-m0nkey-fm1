@@ -1,0 +1,279 @@
+#include "synth.h"
+#include <math.h>
+#include <stdint.h>
+#include <stdbool.h>
+
+#define SAMPLE_RATE 44100.0f
+#define MAX_VOICES  4
+#define TWO_PI      6.28318530718f
+
+// Hardware Knob Parameters (normalized 0.0 to 1.0)
+typedef struct {
+    float fm_grit;     // Knob 1: Modulation index (warm bell -> harsh metallic)
+    float drift;       // Knob 2: Pitch wobble / tape-speed instability
+    float bit_crush;   // Knob 3: Sample-rate reduction & lo-fi grit
+    float noise_floor; // Knob 4: CRT hiss + occasional dial-up data bursts
+} SynthParams;
+
+// Single Asynchronous Tape-Loop Voice
+typedef struct {
+    bool    active;
+    uint8_t midi_note;    // Stored for clean note-name lookup
+    char    note_name[4]; // e.g., "C3", "F#4", "--"
+    float   base_freq;    // Target note frequency in Hz
+    float   carrier_phase;
+    float   mod_phase;
+    float   lfo_phase;
+    float   lfo_rate;     // Slightly different per voice for organic drift
+    float   loop_timer;   // Counts up to loop_length
+    float   loop_length;  // Asynchronous duration in seconds
+    float   env;          // Smooth fade-in/out envelope (0.0 to 1.0)
+} Voice;
+
+// Dial-up / Data-Burst State
+typedef struct {
+    uint32_t cooldown_samples;
+    uint32_t active_samples;
+    uint32_t baud_counter;
+    uint32_t baud_rate;
+    float    phase;
+    float    freq;
+    bool     is_crackle;
+} DataBurst;
+
+static Voice       voices[MAX_VOICES];
+static SynthParams params = { 0.35f, 0.25f, 0.15f, 0.25f };
+static DataBurst   burst  = { (uint32_t)(SAMPLE_RATE * 4.0f), 0, 0, 147, 0.0f, 1650.0f, false };
+
+// Bit-crusher state
+static float    hold_sample   = 0.0f;
+static uint32_t crush_counter = 0;
+
+// Fast pseudo-random generator (Xorshift32)
+static uint32_t noise_seed = 0xD4500911;
+static inline uint32_t fast_rand_u32(void) {
+    noise_seed ^= noise_seed << 13;
+    noise_seed ^= noise_seed >> 17;
+    noise_seed ^= noise_seed << 5;
+    return noise_seed;
+}
+
+static inline float fast_noise(void) {
+    return ((float)(fast_rand_u32() & 0xFFFF) / 32768.0f) - 1.0f;
+}
+
+// Helper: Convert MIDI note number to Hz
+static float midi_to_freq(uint8_t note) {
+    return 440.0f * powf(2.0f, ((float)note - 69.0f) / 12.0f);
+}
+
+// Helper: Format MIDI note number as short string ("C3", "F#4")
+static void format_note_name(uint8_t midi_note, char out[4]) {
+    static const char *names[12] = {
+        "C", "C#", "D", "D#", "E", "F",
+        "F#", "G", "G#", "A", "A#", "B"
+    };
+    const char *n = names[midi_note % 12];
+    int octave = (int)(midi_note / 12) - 1;
+
+    out[0] = n[0];
+    if (n[1] != '\0') {
+        out[1] = n[1];
+        out[2] = '0' + (char)(octave % 10);
+        out[3] = '\0';
+    } else {
+        out[1] = '0' + (char)(octave % 10);
+        out[2] = '\0';
+    }
+}
+
+void synth_init(void) {
+    const float default_loops[MAX_VOICES] = { 3.17f, 4.73f, 5.89f, 7.31f };
+    const float default_lfos[MAX_VOICES]  = { 0.11f, 0.17f, 0.23f, 0.31f };
+
+    for (int i = 0; i < MAX_VOICES; i++) {
+        voices[i].active        = false;
+        voices[i].midi_note     = 0;
+        voices[i].note_name[0]  = '-';
+        voices[i].note_name[1]  = '-';
+        voices[i].note_name[2]  = '\0';
+        voices[i].base_freq     = 220.0f;
+        voices[i].carrier_phase = 0.0f;
+        voices[i].mod_phase     = 0.0f;
+        voices[i].lfo_phase     = 0.0f;
+        voices[i].lfo_rate      = default_lfos[i];
+        voices[i].loop_timer    = 0.0f;
+        voices[i].loop_length   = default_loops[i];
+        voices[i].env           = 0.0f;
+    }
+
+    burst.cooldown_samples = (uint32_t)(SAMPLE_RATE * 3.5f);
+    burst.active_samples   = 0;
+    burst.baud_counter     = 0;
+    burst.baud_rate        = 147;
+    burst.phase            = 0.0f;
+    burst.freq             = 1650.0f;
+    burst.is_crackle       = false;
+}
+
+void synth_toggle_note(uint8_t midi_note) {
+    float freq = midi_to_freq(midi_note);
+
+    for (int i = 0; i < MAX_VOICES; i++) {
+        if (voices[i].active && fabsf(voices[i].base_freq - freq) < 0.5f) {
+            voices[i].active = false;
+            return;
+        }
+    }
+
+    for (int i = 0; i < MAX_VOICES; i++) {
+        if (!voices[i].active) {
+            voices[i].active     = true;
+            voices[i].midi_note  = midi_note;
+            format_note_name(midi_note, voices[i].note_name);
+            voices[i].base_freq  = freq;
+            voices[i].loop_timer = 0.0f;
+            return;
+        }
+    }
+}
+
+void synth_set_params(float grit, float drift, float crush, float noise) {
+    params.fm_grit     = grit;
+    params.drift       = drift;
+    params.bit_crush   = crush;
+    params.noise_floor = noise;
+}
+
+void synth_clear_all(void) {
+    for (int i = 0; i < MAX_VOICES; i++) {
+        voices[i].active = false;
+    }
+}
+
+static inline float process_data_burst(float noise_knob) {
+    if (noise_knob < 0.05f) return 0.0f;
+
+    if (burst.active_samples > 0) {
+        burst.active_samples--;
+
+        if (burst.baud_counter == 0) {
+            uint32_t r = fast_rand_u32();
+            static const float modem_freqs[5] = { 980.0f, 1200.0f, 1650.0f, 1850.0f, 2200.0f };
+            burst.freq = modem_freqs[r % 5];
+            burst.is_crackle = ((r >> 8) & 0x03) == 0;
+            burst.baud_counter = burst.baud_rate;
+        } else {
+            burst.baud_counter--;
+        }
+
+        float sig;
+        if (burst.is_crackle) {
+            sig = fast_noise() * 0.9f;
+        } else {
+            burst.phase += (TWO_PI * burst.freq) / SAMPLE_RATE;
+            if (burst.phase >= TWO_PI) burst.phase -= TWO_PI;
+            float s = sinf(burst.phase);
+            sig = (s > 0.0f ? 0.6f : -0.6f) * 0.4f + s * 0.6f;
+        }
+
+        float edge_fade = (burst.active_samples < 400) ? ((float)burst.active_samples / 400.0f) : 1.0f;
+        return sig * edge_fade * noise_knob * 0.08f;
+    }
+
+    if (burst.cooldown_samples > 0) {
+        burst.cooldown_samples--;
+    } else {
+        uint32_t r = fast_rand_u32();
+        burst.active_samples = (uint32_t)(SAMPLE_RATE * (0.08f + ((float)(r & 0xFF) / 255.0f) * 0.37f));
+        burst.baud_rate = 73 + ((r >> 8) % 220);
+        burst.baud_counter = 0;
+
+        float max_wait = 11.0f - (noise_knob * 6.0f);
+        float wait_sec = 2.5f + ((float)((r >> 16) & 0xFF) / 255.0f) * (max_wait - 2.5f);
+        burst.cooldown_samples = (uint32_t)(SAMPLE_RATE * wait_sec);
+    }
+
+    return 0.0f;
+}
+
+void synth_process(float *out_buffer, uint32_t num_samples) {
+    uint32_t crush_step = 1 + (uint32_t)(params.bit_crush * 23.0f);
+    float    mod_index  = params.fm_grit * 8.0f;
+    float    drift_amt  = params.drift * 0.035f;
+
+    for (uint32_t s = 0; s < num_samples; s++) {
+        float mix = 0.0f;
+
+        for (int i = 0; i < MAX_VOICES; i++) {
+            Voice *v = &voices[i];
+
+            float target_env = v->active ? 1.0f : 0.0f;
+            v->env += (target_env - v->env) * 0.0005f;
+            if (v->env < 0.0001f) continue;
+
+            v->loop_timer += 1.0f / SAMPLE_RATE;
+            if (v->loop_timer >= v->loop_length) {
+                v->loop_timer -= v->loop_length;
+            }
+
+            float loop_pos   = v->loop_timer / v->loop_length;
+            float loop_swell = 0.4f + 0.6f * sinf(loop_pos * TWO_PI * 0.5f);
+
+            v->lfo_phase += (TWO_PI * v->lfo_rate) / SAMPLE_RATE;
+            if (v->lfo_phase >= TWO_PI) v->lfo_phase -= TWO_PI;
+            float pitch_mod = 1.0f + sinf(v->lfo_phase) * drift_amt;
+
+            float freq     = v->base_freq * pitch_mod;
+            float mod_freq = freq * 2.0f;
+
+            v->mod_phase += (TWO_PI * mod_freq) / SAMPLE_RATE;
+            if (v->mod_phase >= TWO_PI) v->mod_phase -= TWO_PI;
+
+            float mod_sig = sinf(v->mod_phase) * mod_index;
+
+            v->carrier_phase += (TWO_PI * freq) / SAMPLE_RATE;
+            if (v->carrier_phase >= TWO_PI) v->carrier_phase -= TWO_PI;
+
+            float voice_out = sinf(v->carrier_phase + mod_sig);
+            mix += voice_out * v->env * loop_swell * 0.25f;
+        }
+
+        mix += fast_noise() * params.noise_floor * 0.08f;
+        mix += process_data_burst(params.noise_floor);
+
+        if (++crush_counter >= crush_step) {
+            crush_counter = 0;
+            hold_sample = mix;
+        }
+
+        if (hold_sample > 1.0f)  hold_sample = 1.0f;
+        if (hold_sample < -1.0f) hold_sample = -1.0f;
+
+        out_buffer[s] = hold_sample;
+    }
+}
+
+// OLED UI Helper Getters
+bool synth_is_voice_active(int voice_idx) {
+    if (voice_idx < 0 || voice_idx >= MAX_VOICES) return false;
+    return voices[voice_idx].active;
+}
+
+const char *synth_get_note_name(int voice_idx) {
+    if (voice_idx < 0 || voice_idx >= MAX_VOICES || !voices[voice_idx].active) {
+        return "--";
+    }
+    return voices[voice_idx].note_name;
+}
+
+float synth_get_loop_progress(int voice_idx) {
+    if (voice_idx < 0 || voice_idx >= MAX_VOICES || voices[voice_idx].loop_length <= 0.0f) {
+        return 0.0f;
+    }
+    return voices[voice_idx].loop_timer / voices[voice_idx].loop_length;
+}
+
+bool synth_is_burst_active(void) {
+    return burst.active_samples > 0;
+}
