@@ -128,8 +128,14 @@ void oled_ui_render(
     static uint32_t ui_tick = 0;
     ui_tick++;
 
-    int any_active   = synth_any_voice_active();
-    int burst_active = 0;
+    int any_active = 0;
+    for (int i = 0; i < 4; i++) {
+        if (active_voices[i]) {
+            any_active = 1;
+            break;
+        }
+    }
+    int burst_active = data_burst_active ? 1 : 0;
 
     // Thin baseline across the bottom of the OLED (y = 61)
     bsp_oled_draw_hline(0, 61, 128, 1);
@@ -148,5 +154,4 @@ void oled_ui_render(
     }
     bsp_oled_flush();
 }
-
    
