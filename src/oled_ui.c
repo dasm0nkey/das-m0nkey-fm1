@@ -1,5 +1,6 @@
 #include "oled_ui.h"
 #include "bsp_oled.h"
+#include "synth.h"
 #include <stdio.h>
 
 // Helper: draw a simple 1-bit bordered progress bar
@@ -127,7 +128,7 @@ void oled_ui_render(
     static uint32_t ui_tick = 0;
     ui_tick++;
 
-    int any_active   = 1;
+    int any_active   = synth_any_voice_active();
     int burst_active = 0;
 
     // Thin baseline across the bottom of the OLED (y = 61)
