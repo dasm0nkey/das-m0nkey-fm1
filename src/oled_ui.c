@@ -127,17 +127,26 @@ void oled_ui_render(
     static uint32_t ui_tick = 0;
     ui_tick++;
 
-    int any_active = 0;
-    for (int i = 0; i < 4; i++) {
-        if (active[i]) any_active = 1;
+    int any_active   = 1;
+    int burst_active = 0;
+
+    // Thin baseline across the bottom of the OLED (y = 61)
+    bsp_oled_draw_hline(0, 61, 128, 1);
+
+    if (any_active || burst_active) {
+        // Draw a minimal scanning pulse dot that speeds up during dial-up bursts
+        int speed = burst_active ? 5 : 2;
+        int px = (int)((ui_tick * speed) % 124);
+        int pw = burst_active ? 10 : 4;
+        bsp_oled_fill_rect(px, 59, pw, 4, 1);
     }
 
-    // --- Subtle bottom activity / pulse strip ---
-    static uint32_t ui_tick = 0;
-    ui_tick++;
-
-    int any_active   = 1; // Set to 1 so the pulse strip animates when audio runs
-    int burst_active = 0; // Toggle to 1 when dial-up bursts are wired in
+    // Small corner indicator block that flickers on dial-up bursts
+    if (burst_active) {
+        bsp_oled_fill_rect(120, 2, 6, 6, 1);
+    }
+    bsp_oled_flush();
+}
 
     // Thin baseline across the bottom of the OLED (y = 61)
     bsp_oled_draw_hline(0, 61, 128, 1);
