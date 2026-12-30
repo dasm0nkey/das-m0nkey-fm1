@@ -27,7 +27,7 @@ jobs:
           emcc src/synth.c src/oled_ui.c src/wasm_main.c \
             -Isrc -O2 \
             -s WASM=1 \
-            -s EXPORTED_FUNCTIONS='["_wasm_init","_wasm_render_audio","_wasm_note_on","_wasm_note_off","_wasm_set_param","_wasm_get_oled_buffer","_malloc","_free"]' \
+            -s EXPORTED_FUNCTIONS='["_wasm_init","_wasm_set_knob","_wasm_toggle_key","_wasm_shift_octave","_wasm_render_audio","_wasm_get_fb","_malloc","_free"]' \
             -s EXPORTED_RUNTIME_METHODS='["ccall","cwrap","HEAPU8","HEAPF32"]' \
             -o emulator/synth.js
 
