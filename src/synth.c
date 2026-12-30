@@ -201,7 +201,7 @@ static inline float process_data_burst(float noise_knob) {
 static float lp_state = 0.0f;
 
 void synth_process(float *out_buffer, uint32_t num_samples) {
-    uint32_t crush_step = 1 + (uint32_t)(params.bit_crush * 23.0f);
+    uint32_t crush_step = 1 + (uint32_t)(params.bit_crush * 7.0f);
     float    mod_index  = 0.6f + (params.fm_grit * 5.5f); // Always has a warm base hum
     float    drift_amt  = params.drift * 0.025f;
 
