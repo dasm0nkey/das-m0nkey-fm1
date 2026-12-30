@@ -46,3 +46,24 @@ jobs:
           git add synth.js synth.wasm
           git diff --cached --quiet || git commit -m "chore: auto-rebuild wasm emulator"
           git push
+build-fm1-hardware:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout das-m0nkey-fm1
+        uses: actions/checkout@v4
+
+      - name: Checkout felucca-bsp
+        uses: actions/checkout@v4
+        with:
+          repository: felucca-bsp/felucca-bsp # replace with the exact owner/repo name
+          path: felucca-bsp
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential python3 python3-pip
+
+      - name: Inspect felucca-bsp layout
+        run: |
+          ls -la felucca-bsp
+          ls -la src
