@@ -82,7 +82,7 @@ void wasm_shift_octave(int delta) {
 
 EMSCRIPTEN_KEEPALIVE
 float *wasm_render_audio(int frames) {
-    if (frames > 256) frames = 256;
+    if (frames > 1024) frames = 1024;
     synth_process(audio_buf, (uint32_t)frames);
     return audio_buf;
 }
