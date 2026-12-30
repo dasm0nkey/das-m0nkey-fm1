@@ -179,6 +179,7 @@
       <div>
         <button id="octDown">OCT -</button>
         <button id="octUp">OCT +</button>
+        <button id="clearBtn">CLEAR</button>
       </div>
       <span id="octLabel">Base Octave: O3</span>
     </div>
@@ -197,7 +198,7 @@
 
     let mod = null;
     let audioCtx = null;
-    let  = null;
+    let scriptNode = null;
     let octave = 3;
 
     const canvas = document.getElementById("oled");
@@ -257,6 +258,7 @@
         mod._wasm_shift_octave(1);
         document.getElementById("octLabel").textContent = "Base Octave: O" + octave;
       });
+// <-- PASTE the clearAll block RIGHT HERE -->
 
       audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 44100 });
       scriptNode = audioCtx.createScriptProcessor(1024, 0, 1);
