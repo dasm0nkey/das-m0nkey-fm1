@@ -9,7 +9,7 @@
 
 // 128x64 monochrome framebuffer (1 byte per pixel for easy JS canvas drawing)
 static uint8_t fb[128 * 64];
-static float   audio_buf[256];
+static float   audio_buf[1024];
 static float   knobs[4] = { 0.35f, 0.25f, 0.15f, 0.25f };
 static int     current_octave = 3;
 
