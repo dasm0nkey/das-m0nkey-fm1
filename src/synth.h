@@ -8,6 +8,7 @@ void synth_init(void);
 void synth_toggle_note(uint8_t midi_note);
 void synth_set_params(float grit, float drift, float crush, float noise);
 void synth_clear_all(void);
+int  synth_any_voice_active(void);
 void synth_process(float *out_buffer, uint32_t num_samples);
 
 // OLED UI helper getters
