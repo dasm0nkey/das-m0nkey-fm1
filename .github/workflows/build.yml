@@ -66,5 +66,11 @@ jobs:
 
       - name: Inspect felucca-bsp layout
         run: |
-          ls -la felucca-bsp
-          ls -la src
+          echo "=== boards ==="
+          ls -la felucca-bsp/boards
+          echo "=== examples ==="
+          ls -la felucca-bsp/examples
+          echo "=== tools ==="
+          ls -la felucca-bsp/tools
+          echo "=== README (first 120 lines) ==="
+          head -n 120 felucca-bsp/README.md
