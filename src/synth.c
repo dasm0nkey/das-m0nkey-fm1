@@ -197,10 +197,16 @@ static inline float process_data_burst(float noise_knob) {
     return 0.0f;
 }
 
+// Gentle one-pole low-pass filter state for warm analog "hum"
+static float lp_state = 0.0f;
+
 void synth_process(float *out_buffer, uint32_t num_samples) {
     uint32_t crush_step = 1 + (uint32_t)(params.bit_crush * 23.0f);
-    float    mod_index  = params.fm_grit * 8.0f;
-    float    drift_amt  = params.drift * 0.035f;
+    float    mod_index  = 0.6f + (params.fm_grit * 5.5f); // Always has a warm base hum
+    float    drift_amt  = params.drift * 0.025f;
+
+    // Low-pass filter opens up slightly as you raise FM Grit
+    float lp_cutoff = 0.08f + (params.fm_grit * 0.35f);
 
     for (uint32_t s = 0; s < num_samples; s++) {
         float mix = 0.0f;
@@ -218,33 +224,47 @@ void synth_process(float *out_buffer, uint32_t num_samples) {
             }
 
             float loop_pos   = v->loop_timer / v->loop_length;
-            float loop_swell = 0.4f + 0.6f * sinf(loop_pos * TWO_PI * 0.5f);
+            float loop_swell = 0.55f + 0.45f * sinf(loop_pos * TWO_PI * 0.5f);
 
+            // Organic pitch drift
             v->lfo_phase += (TWO_PI * v->lfo_rate) / SAMPLE_RATE;
             if (v->lfo_phase >= TWO_PI) v->lfo_phase -= TWO_PI;
             float pitch_mod = 1.0f + sinf(v->lfo_phase) * drift_amt;
 
+            // Main frequency + a slightly detuned twin for thick synth beating
             float freq     = v->base_freq * pitch_mod;
-            float mod_freq = freq * 2.0f;
+            float mod_freq = freq * 1.003f; // Near-unison ratio gives a warm electric hum
 
             v->mod_phase += (TWO_PI * mod_freq) / SAMPLE_RATE;
             if (v->mod_phase >= TWO_PI) v->mod_phase -= TWO_PI;
 
+            // Modulator with gentle warmth
             float mod_sig = sinf(v->mod_phase) * mod_index;
 
             v->carrier_phase += (TWO_PI * freq) / SAMPLE_RATE;
             if (v->carrier_phase >= TWO_PI) v->carrier_phase -= TWO_PI;
 
-            float voice_out = sinf(v->carrier_phase + mod_sig);
-            mix += voice_out * v->env * loop_swell * 0.25f;
+            // Core FM tone + soft sub-octave sine hum (half frequency)
+            float fm_core = sinf(v->carrier_phase + mod_sig);
+            float sub_hum = sinf(v->carrier_phase * 0.5f) * 0.35f;
+
+            // Soft saturation keeps it warm instead of spiky
+            float voice_out = tanhf((fm_core + sub_hum) * 1.15f);
+            mix += voice_out * v->env * loop_swell * 0.28f;
         }
 
-        mix += fast_noise() * params.noise_floor * 0.08f;
-        mix += process_data_burst(params.noise_floor);
+        // Smooth out the harsh digital edge with the low-pass filter
+        lp_state += (mix - lp_state) * lp_cutoff;
+        float filtered_mix = lp_state;
 
+        // Add CRT noise floor + occasional dial-up data bursts AFTER the filter
+        filtered_mix += fast_noise() * params.noise_floor * 0.06f;
+        filtered_mix += process_data_burst(params.noise_floor);
+
+        // Bit-crush / sample-rate drop
         if (++crush_counter >= crush_step) {
             crush_counter = 0;
-            hold_sample = mix;
+            hold_sample = filtered_mix;
         }
 
         if (hold_sample > 1.0f)  hold_sample = 1.0f;
