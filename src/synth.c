@@ -205,11 +205,6 @@ static float lp_state = 0.0f;
 static float    delay_buf[DELAY_BUF_SIZE];
 static uint32_t delay_write_idx = 0;
 static float    delay_lp_state  = 0.0f;
-// Lightweight dreamy tape-delay buffer (~0.37s at 44.1 kHz)
-#define DELAY_BUF_SIZE 16384
-static float    delay_buf[DELAY_BUF_SIZE];
-static uint32_t delay_write_idx = 0;
-static float    delay_lp_state  = 0.0f;
 static float    warble_phase    = 0.0f;
 // Slow LFO for tape wobble
 void synth_process(float *out_buffer, uint32_t num_samples) {
@@ -268,9 +263,6 @@ void synth_process(float *out_buffer, uint32_t num_samples) {
         // Smooth out the harsh digital edge with the low-pass filter
         lp_state += (mix - lp_state) * lp_cutoff;
         float filtered_mix = lp_state;
-        // Dreamy tape delay with gentle darkening (high-cut in the feedback path)
-        float delay_read = delay_buf[delay_write_idx];
-        delay_lp_state += (delay_read - delay_lp_state) * 0.25f;
 
 // --- Tape Delay with Subtle Warble ---
         // Adjust echo length here (must be less than DELAY_BUF_SIZE - 100):
