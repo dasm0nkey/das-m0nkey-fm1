@@ -259,7 +259,7 @@
       });
 
       audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 44100 });
-      scriptNode = audioCtx.createScriptProcessor(256, 0, 1);
+      scriptNode = audioCtx.createScriptProcessor(1024, 0, 1);
       scriptNode.onaudioprocess = (e) => {
         const out = e.outputBuffer.getChannelData(0);
         const ptr = mod._wasm_render_audio(out.length);
