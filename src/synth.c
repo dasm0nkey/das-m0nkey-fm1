@@ -146,8 +146,6 @@ void synth_set_params(float grit, float drift, float crush, float noise) {
 }
 
 
-}
-
 static inline float process_data_burst(float noise_knob) {
     if (noise_knob < 0.05f) return 0.0f;
 
