@@ -72,7 +72,10 @@ void wasm_toggle_key(int key_idx) {
         synth_toggle_note((uint8_t)midi);
     }
 }
-
+EMSCRIPTEN_KEEPALIVE
+void wasm_clear_all(void) {
+    synth_clear_all();
+}
 EMSCRIPTEN_KEEPALIVE
 void wasm_shift_octave(int delta) {
     current_octave += delta;
