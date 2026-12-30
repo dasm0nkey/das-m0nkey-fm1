@@ -199,7 +199,14 @@ static inline float process_data_burst(float noise_knob) {
 
 // Gentle one-pole low-pass filter state for warm analog "hum"
 static float lp_state = 0.0f;
-
+// Fast, lightweight tape-style soft clipper (keeps peaks warm and rounded)
+static inline float tape_soft_clip(float x) {
+    // Gentle drive (~1.35x) so quiet notes stay clean and loud repeats warm up
+    x *= 1.35f;
+    if (x > 1.5f)  return 1.0f;
+    if (x < -1.5f) return -1.0f;
+    return x - (x * x * x) / 6.75f;
+}
 // Lightweight dreamy tape-delay buffer (~0.37s at 44.1 kHz)
 #define DELAY_BUF_SIZE 16384
 static float    delay_buf[DELAY_BUF_SIZE];
@@ -265,7 +272,7 @@ void synth_process(float *out_buffer, uint32_t num_samples) {
         float filtered_mix = lp_state;
 
 // --- Tape Delay with Subtle Warble ---
-        // Adjust echo length here (must be less than DELAY_BUF_SIZE - 100):
+        // Adjust echo length here (must be less than _SIZE - 100):
         //   8000  = ~0.18s (tight shimmer)
         //   12000 = ~0.27s (warm room echo)
         //   15500 = ~0.35s (long liminal tail)
@@ -292,8 +299,9 @@ void synth_process(float *out_buffer, uint32_t num_samples) {
         delay_lp_state += (delay_read - delay_lp_state) * 0.22f;
 
         // Feedback / echo decay length (DRF knob extends the tail)
-        float feedback = 0.35f + (params.drift * 0.30f);
-        delay_buf[delay_write_idx] = filtered_mix + (delay_lp_state * feedback);
+        float feedback = 0.35f + (params.drift * 0.45f);
+        float tape_in  = filtered_mix + (delay_lp_state * feedback);
+        delay_buf[delay_write_idx] = tape_soft_clip(tape_in);
 
         if (++delay_write_idx >= DELAY_BUF_SIZE) {
             delay_write_idx = 0;
