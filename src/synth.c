@@ -65,6 +65,7 @@ typedef struct {
     float noise_floor; // Knob 4: CRT hiss + occasional dial-up data bursts
     float cutoff;      // Knob 5: Hallway low-pass filter (0.0 muffled -> 1.0 open)
     float fm_ratio;    // Knob 6: FM modulator ratio (0.0 harmonic -> 1.0 metallic)
+    float ring_mod;    // Knob 7: Eerie ring modulator blend (0.0 clean -> 1.0 metallic)
 } SynthParams;
 
 // Single Asynchronous Tape-Loop Voice
