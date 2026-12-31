@@ -44,8 +44,11 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add synth.js synth.wasm
-          git diff --cached --quiet || git commit -m "chore: auto-rebuild wasm emulator"
-          git push
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: auto-rebuild wasm emulator"
+            git pull --rebase --autostash origin main
+            git push
+          fi
 
   build-fm1-hardware:
     runs-on: ubuntu-latest
@@ -188,7 +191,7 @@ jobs:
 
           "$TC/pi32v2/bin/ld" --gc-sections -e _start -T felucca-bsp/loader/loader.ld "$LDR/crt0_ldr.o" "$LDR/loader.o" -o "$LDR/ota.elf"
 
-          "$TC/common/bin/objcopy" -O binary "$LDR/ota.elf" build-fm1/ota.bin
+          "$TC/common/bin/objcopy" -O binary -j .text -j .data -j .ram_text "$LDR/ota.elf" build-fm1/ota.bin
 
           AC79_SDK=~/.jieli/ac79-sdk python3 felucca-bsp/tools/fm1pkg.py build-fm1/das-m0nkey.bin build-fm1/ota.bin build-fm1/das-m0nkey.fwsc --product FM-1_900
 
