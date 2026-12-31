@@ -205,3 +205,17 @@ jobs:
         with:
           name: das-m0nkey-fm1-fwsc
           path: build-fm1/das-m0nkey.fwsc
+          - name: Package hwtest.fwsc
+        run: |
+          AC79_SDK=~/.jieli/ac79-sdk python3 felucca-bsp/tools/fm1pkg.py \
+            felucca-bsp/examples/hwtest/build/hwtest.bin \
+            build-fm1/ota.bin \
+            build-fm1/hwtest.fwsc \
+            --product FM-1_1200
+          ls -lh build-fm1/hwtest.fwsc
+
+      - name: Upload hwtest.fwsc artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: fm1-hwtest-fwsc
+          path: build-fm1/hwtest.fwsc
