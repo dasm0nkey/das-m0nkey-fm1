@@ -240,6 +240,16 @@ void fm1_cstart(void) {
     fm1_lcd_backlight(1);
 
     fm1_input_init();
+
+    /* Safety net 1: Hold OCT- + OCT+ at power-on to enter mask-ROM UBOOT */
+    fm1_input_scan();
+    uint32_t boot_rel = 0;
+    uint32_t boot_btns = fm1_input_edges(&boot_rel);
+    (void)boot_rel;
+    if ((boot_btns & (1u << FM1_BTN_OCT_DOWN)) && (boot_btns & (1u << FM1_BTN_OCT_UP))) {
+        fm1_enter_uboot();
+    }
+
     fm1_adc_init();
 
     synth_init();
@@ -286,6 +296,12 @@ void fm1_cstart(void) {
         uint32_t released = 0;
         uint32_t btn_edges = fm1_input_edges(&released);
         (void)released;
+
+        /* Safety net 2: Press OCT- + OCT+ together while running to enter m-flasher */
+        if ((btn_edges & (1u << FM1_BTN_OCT_DOWN)) && (btn_edges & (1u << FM1_BTN_OCT_UP))) {
+            fm1_enter_uboot();
+        }
+
         if (btn_edges & (1u << FM1_BTN_OCT_DOWN)) {
             if (current_octave > 1) current_octave--;
         }
