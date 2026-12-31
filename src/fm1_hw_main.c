@@ -43,6 +43,7 @@ static float knob_noise = 0.25f;
 static int   current_octave = 3;
 static float knob_cutoff = 0.85f; /* Hallway low-pass filter (0.0 muffled -> 1.0 open) */
 static float knob_ratio  = 0.15f; /* FM ratio (~1.02x, right near your warm electric hum) */
+static float knob_ring = 0.0f; /* Clean/bypassed at boot */
 
 static float clamp01(float v) {
     if (v < 0.0f) return 0.0f;
