@@ -1,5 +1,49 @@
 #include "synth.h"
-#include <math.h>
+#ifdef __EMSCRIPTEN__
+  #include <math.h>
+#else
+  /* Minimal freestanding math shim for JieLi pi32v2 (no libm) */
+  #ifndef M_PI
+    #define M_PI 3.14159265358979323846f
+  #endif
+
+  static inline float fabsf(float x) { return x < 0.0f ? -x : x; }
+
+  /* Fast parabolic sine approximation (~0.2% error, plenty for FM/LFO) */
+  static inline float sinf(float x) {
+      const float two_pi = 6.28318530718f;
+      const float pi     = 3.14159265359f;
+      /* Wrap x into [-pi, pi] */
+      while (x > pi)  x -= two_pi;
+      while (x < -pi) x += two_pi;
+      float y = 1.27323954f * x - 0.405284735f * x * fabsf(x);
+      y = 0.225f * (y * fabsf(y) - y) + y;
+      return y;
+  }
+
+  static inline float cosf(float x) {
+      return sinf(x + 1.57079632679f);
+  }
+
+  /* Fast powf(2.0f, x) approximation for MIDI note -> Hz conversion */
+  static inline float exp2f_approx(float x) {
+      int i = (int)(x >= 0.0f ? x : x - 1.0f);
+      float f = x - (float)i;
+      float p = 1.0f + f * (0.693147f + f * (0.240226f + f * 0.055504f));
+      if (i >= 0) return p * (float)(1u << i);
+      return p / (float)(1u << (-i));
+  }
+
+  static inline float powf(float base, float exp) {
+      if (base == 2.0f) return exp2f_approx(exp);
+      return 1.0f;
+  }
+
+  static inline float floorf(float x) {
+      int i = (int)x;
+      return (float)(x < (float)i ? i - 1 : i);
+  }
+#endif
 #include <stdint.h>
 #include <stdbool.h>
 
