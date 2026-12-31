@@ -217,7 +217,17 @@ static void fm1_fault(const fm1_crash_t *c) {
     fm1_delay_ms(1500);
     fm1_reboot();
 }
+static void update_key_leds(void) {
+    /* Light OCT- (0) when above min octave, OCT+ (1) when below max octave */
+    fm1_led_key(FM1_BTN_OCT_DOWN, current_octave > 1 ? 1 : 0);
+    fm1_led_key(FM1_BTN_OCT_UP,   current_octave < 6 ? 1 : 0);
 
+    /* Light pressed note keys (ids 14..40 correspond to keys 0..26) */
+    for (uint32_t k = 0; k < 27; k++) {
+        uint32_t on = (fm1_in.notes & (1u << k)) ? 1u : 0u;
+        fm1_led_key(14u + k, (int)on);
+    }
+}
 /* --------------------------------------------------------------------------
  * Hardware Entry Point (called by crt0.S)
  * -------------------------------------------------------------------------- */
@@ -333,7 +343,7 @@ void fm1_cstart(void) {
             knob_grit = (float)master_raw / 1023.0f;
             synth_set_params(knob_grit, knob_drift, knob_crush, knob_noise);
         }
-
+            update_key_leds();
         if (++ui_ticks >= 50u) {
             ui_ticks = 0;
             bool        active[4];
