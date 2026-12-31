@@ -244,8 +244,8 @@ void fm1_cstart(void) {
 
     oled_ui_show_splash();
 
-    /* int rc = fm1_audio_init(dma_buf, AUDIO_HALF_WORDS, audio_isr, 3); */
-    /* (void)rc; */
+    int rc = fm1_audio_init(dma_buf, AUDIO_HALF_WORDS, audio_isr, 3);
+    (void)rc;
 
     fm1_irq_enable_all();
 
