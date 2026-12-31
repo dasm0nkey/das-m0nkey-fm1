@@ -14,7 +14,6 @@
 
 #define AUDIO_HALF_WORDS   128u   /* 64 stereo frames per DMA half */
 #define AUDIO_FRAMES       (AUDIO_HALF_WORDS / 2u)
-#define UI_REFRESH_MS      50u    /* ~20 fps */
 
 /* Stereo Q23 ping-pong buffer in AC79 SRAM */
 static int32_t __attribute__((aligned(4))) dma_buf[2u * AUDIO_HALF_WORDS];
@@ -65,9 +64,17 @@ void bsp_oled_draw_text(int x, int y, const char *str) { (void)x; (void)y; (void
 void bsp_delay_ms(uint32_t ms) { fm1_delay_ms(ms); }
 
 /* --------------------------------------------------------------------------
- * Hardware Entry Point
+ * Fault Handler (required by fm1_irq.h)
  * -------------------------------------------------------------------------- */
-int main(void) {
+static void fm1_fault(const fm1_crash_t *c) {
+    (void)c;
+    while (1) { }
+}
+
+/* --------------------------------------------------------------------------
+ * Hardware Entry Point (called by crt0.S)
+ * -------------------------------------------------------------------------- */
+void fm1_cstart(void) {
     fm1_adc_init();
     fm1_lcd_init();
 
@@ -80,7 +87,7 @@ int main(void) {
     int rc = fm1_audio_init(dma_buf, AUDIO_HALF_WORDS, audio_isr, 3);
     (void)rc;
 
-    uint32_t last_ui_ms = fm1_millis();
+    uint32_t ui_ticks = 0;
 
     while (1) {
         /* Read MASTER pot (PB6) as a live grit control */
@@ -90,9 +97,8 @@ int main(void) {
             synth_set_params(knob_grit, knob_drift, knob_crush, knob_noise);
         }
 
-        uint32_t now = fm1_millis();
-        if ((now - last_ui_ms) >= UI_REFRESH_MS) {
-            last_ui_ms = now;
+        if (++ui_ticks >= 50u) {
+            ui_ticks = 0;
             bool        active[4];
             const char *names[4];
             float       progress[4];
@@ -106,5 +112,4 @@ int main(void) {
                            synth_is_burst_active(), current_octave);
         }
     }
-    return 0;
 }
