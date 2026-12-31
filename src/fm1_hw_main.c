@@ -241,12 +241,13 @@ void fm1_cstart(void) {
 
     fm1_input_init();
 
-    /* Safety net 1: Hold OCT- + OCT+ at power-on to enter mask-ROM UBOOT */
-    fm1_input_scan();
-    uint32_t boot_rel = 0;
-    uint32_t boot_btns = fm1_input_edges(&boot_rel);
-    (void)boot_rel;
-    if ((boot_btns & (1u << FM1_BTN_OCT_DOWN)) && (boot_btns & (1u << FM1_BTN_OCT_UP))) {
+    /* Safety net 1: Hold OCT- + OCT+ at power-on to enter mask-ROM UBOOT.
+       Call fm1_input_scan() a few times so the 2-frame debounce latches fm1_in.buttons. */
+    for (int i = 0; i < 4; i++) {
+        fm1_input_scan();
+    }
+    const uint32_t uboot_mask = (1u << FM1_BTN_OCT_DOWN) | (1u << FM1_BTN_OCT_UP);
+    if ((fm1_in.buttons & uboot_mask) == uboot_mask) {
         fm1_enter_uboot();
     }
 
@@ -292,15 +293,16 @@ void fm1_cstart(void) {
             }
         }
 
-       /* Buttons: OCT-, OCT+, and button 2 as CLEAR ALL */
+       /* Safety net 2: Hold OCT- + OCT+ together while running to enter UBOOT */
+        if ((fm1_in.buttons & uboot_mask) == uboot_mask) {
+            fm1_enter_uboot();
+        }
+        /* Buttons: OCT-, OCT+, and button 2 as CLEAR ALL */
         uint32_t released = 0;
         uint32_t btn_edges = fm1_input_edges(&released);
         (void)released;
 
-        /* Safety net 2: Press OCT- + OCT+ together while running to enter m-flasher */
-        if ((btn_edges & (1u << FM1_BTN_OCT_DOWN)) && (btn_edges & (1u << FM1_BTN_OCT_UP))) {
-            fm1_enter_uboot();
-        }
+       
 
         if (btn_edges & (1u << FM1_BTN_OCT_DOWN)) {
             if (current_octave > 1) current_octave--;
