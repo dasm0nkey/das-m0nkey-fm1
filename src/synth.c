@@ -196,18 +196,14 @@ void synth_set_params(float grit, float drift, float crush, float noise) {
     params.bit_crush   = crush;
     params.noise_floor = noise;
 }
-static float lp_state = 0.0f;
+
 
 void synth_set_extra_params(float cutoff, float fm_ratio) {
     params.cutoff   = cutoff;
     params.fm_ratio = fm_ratio;
 }
 
-static inline float apply_lowpass(float in, float cutoff) {
-    float a = 0.015f + (cutoff * cutoff) * 0.85f;
-    lp_state += a * (in - lp_state);
-    return lp_state;
-}
+
 
 static inline float process_data_burst(float noise_knob) {
     if (noise_knob < 0.05f) return 0.0f;
