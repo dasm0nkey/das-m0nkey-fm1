@@ -87,3 +87,12 @@ jobs:
         with:
           name: fm1-hwtest-bin
           path: felucca-bsp/examples/hwtest/build/*.bin
+
+      - name: Inspect FM-1 BSP headers
+        run: |
+          echo "=== fm1_lcd.h ==="
+          cat felucca-bsp/boards/fm1/fm1_lcd.h
+          echo "=== fm1_audio.h ==="
+          cat felucca-bsp/boards/fm1/fm1_audio.h
+          echo "=== fm1_adc.h ==="
+          cat felucca-bsp/boards/fm1/fm1_adc.h
