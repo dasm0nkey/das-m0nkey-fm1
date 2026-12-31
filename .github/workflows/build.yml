@@ -116,4 +116,31 @@ jobs:
           "$TC/common/bin/objcopy" -O binary -j .text "$OUT/das-m0nkey.elf" "$OUT/text.bin"
           "$TC/common/bin/objcopy" -O binary -j .data "$OUT/das-m0nkey.elf" "$OUT/data.bin"
           "$TC/common/bin/objcopy" -O binary -j .ram_text "$OUT/das-m0nkey.elf" "$OUT/rt.bin"
+          python3 - "$TC" "$OUT" "$OUT/das-m0nkey.bin" <<'PY'
+          import re, subprocess, sys
+          tc, out, dest = sys.argv[1:]
+          syms = subprocess.run([f"{tc}/common/bin/objdump", "-t", f"{out}/das-m0nkey.elf"], capture_output=True, text=True, check=True).stdout
+          load = int(re.search(r"^([0-9a-f]+) .*\s_data_load$", syms, re.M).group(1), 16)
+          rt_load = int(re.search(r"^([0-9a-f]+) .*\s_rt_load$", syms, re.M).group(1), 16)
+          start = int(re.search(r"^([0-9a-f]+) .*\s_start$", syms, re.M).group(1), 16)
+          assert start == 0x02000120, hex(start)
+          img = bytearray(open(f"{out}/text.bin", "rb").read())
+          data = open(f"{out}/data.bin", "rb").read()
+          rt = open(f"{out}/rt.bin", "rb").read()
+          for at, part in sorted([(rt_load, rt), (load, data)]):
+              if part:
+                  assert at - 0x02000120 >= len(img), "sections overlap"
+                  img += b"\xff" * (at - 0x02000120 - len(img)) + part
+          img += b"\xff" * (-len(img) % 4)
+          open(dest, "wb").write(img)
+          print(f"{dest}: {len(img)} bytes")
+          PY
           ls -lh "$OUT/"
+
+      - name: Upload das-m0nkey.bin artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: das-m0nkey-fm1-build
+          path: |
+            build-fm1/das-m0nkey.elf
+            build-fm1/das-m0nkey.bin
