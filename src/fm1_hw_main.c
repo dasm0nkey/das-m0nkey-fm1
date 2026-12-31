@@ -41,6 +41,8 @@ static float knob_drift = 0.25f;
 static float knob_crush = 0.15f;
 static float knob_noise = 0.25f;
 static int   current_octave = 3;
+static float knob_cutoff = 0.85f; /* Hallway low-pass filter (0.0 muffled -> 1.0 open) */
+static float knob_ratio  = 0.15f; /* FM ratio (~1.02x, right near your warm electric hum) */
 
 static float clamp01(float v) {
     if (v < 0.0f) return 0.0f;
@@ -336,7 +338,14 @@ void fm1_cstart(void) {
             knob_noise = clamp01(knob_noise + (float)d3 * 0.05f);
             synth_set_params(knob_grit, knob_drift, knob_crush, knob_noise);
         }
-
+        /* Encoders 4..5 -> Hallway Low-Pass Cutoff & FM Ratio */
+        int32_t d4 = fm1_enc_take(4);
+        int32_t d5 = fm1_enc_take(5);
+        if (d4 || d5) {
+            knob_cutoff = clamp01(knob_cutoff + (float)d4 * 0.05f);
+            knob_ratio  = clamp01(knob_ratio  + (float)d5 * 0.05f);
+            synth_set_extra_params(knob_cutoff, knob_ratio);
+        }
         /* Also allow MASTER pot (PB6) to live-adjust grit if moved */
         int32_t master_raw = fm1_adc_read(FM1_ADC_MASTER);
         if (master_raw >= 0) {
