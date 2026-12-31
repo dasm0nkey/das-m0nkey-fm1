@@ -202,7 +202,9 @@ void synth_set_extra_params(float cutoff, float fm_ratio) {
     params.cutoff   = cutoff;
     params.fm_ratio = fm_ratio;
 }
-void synth_set_ring_mod(float amount);
+void synth_set_ring_mod(float amount) {
+    params.ring_mod = amount;
+}
 
 
 static inline float process_data_burst(float noise_knob) {
@@ -276,7 +278,7 @@ void synth_process(float *out_buffer, uint32_t num_samples) {
 
     // Independent hallway low-pass filter (still opens slightly with FM Grit if you want)
     float lp_cutoff = 0.015f + (params.cutoff * params.cutoff) * 0.85f;
-
+    static float ring_phase = 0.0f;
     for (uint32_t s = 0; s < num_samples; s++) {
         float mix = 0.0f;
 
@@ -324,7 +326,15 @@ void synth_process(float *out_buffer, uint32_t num_samples) {
         // Smooth out the harsh digital edge with the low-pass filter
         lp_state += (mix - lp_state) * lp_cutoff;
         float filtered_mix = lp_state;
-
+            if (params.ring_mod > 0.01f) {
+            /* Sweeps from slow 3 Hz ghostly tremolo up to ~180 Hz metallic sidebands */
+            float rm_freq = 3.0f + (params.ring_mod * params.ring_mod) * 180.0f;
+            ring_phase += (TWO_PI * rm_freq) / SAMPLE_RATE;
+            if (ring_phase >= TWO_PI) ring_phase -= TWO_PI;
+            float rm_sig = filtered_mix * sinf(ring_phase);
+            /* Smoothly blend dry + ring-modulated signal */
+            filtered_mix = filtered_mix * (1.0f - params.ring_mod) + rm_sig * params.ring_mod;
+        }
 // --- Tape Delay with Subtle Warble ---
         // Adjust echo length here (must be less than _SIZE - 100):
         //   8000  = ~0.18s (tight shimmer)
