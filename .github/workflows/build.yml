@@ -88,11 +88,35 @@ jobs:
           name: fm1-hwtest-bin
           path: felucca-bsp/examples/hwtest/build/*.bin
 
-      - name: Inspect FM-1 BSP headers
+      - name: Build das-m0nkey.bin
         run: |
-          echo "=== fm1_lcd.h ==="
-          cat felucca-bsp/boards/fm1/fm1_lcd.h
-          echo "=== fm1_audio.h ==="
-          cat felucca-bsp/boards/fm1/fm1_audio.h
-          echo "=== fm1_adc.h ==="
-          cat felucca-bsp/boards/fm1/fm1_adc.h
+          TC=~/.jieli/toolchain
+          CC="$TC/pi32v2/bin/clang -target pi32v2"
+          OUT=build-fm1
+          rm -rf "$OUT"; mkdir -p "$OUT"
+          $CC -c felucca-bsp/chip/crt0.S -o "$OUT/crt0.o"
+          $CC -c felucca-bsp/chip/fm1_vec.S -o "$OUT/vec.o"
+          $CC -c felucca-bsp/chip/fm1_isr.S -o "$OUT/isr.o"
+          $CC -Os -ffunction-sections -fno-builtin -Wall -Wno-unused-function \
+            -Isrc -Ifelucca-bsp/chip -Ifelucca-bsp/boards/fm1 \
+            -c src/synth.c -o "$OUT/synth.o"
+          $CC -Os -ffunction-sections -fno-builtin -Wall -Wno-unused-function \
+            -Isrc -Ifelucca-bsp/chip -Ifelucca-bsp/boards/fm1 \
+            -c src/oled_ui.c -o "$OUT/oled_ui.o"
+          $CC -Os -ffunction-sections -fno-builtin -Wall -Wno-unused-function \
+            -Isrc -Ifelucca-bsp/chip -Ifelucca-bsp/boards/fm1 \
+            -c src/fm1_hw_main.c -o "$OUT/fm1_hw_main.o"
+          "$TC/pi32v2/bin/ld" --gc-sections -e _start -T felucca-bsp/examples/hwtest/app.ld \
+            "$OUT/crt0.o" "$OUT/vec.o" "$OUT/isr.o" \
+            "$OUT/synth.o" "$OUT/oled_ui.o" "$OUT/fm1_hw_main.o" \
+            -o "$OUT/das-m0nkey.elf"
+          "$TC/common/bin/objcopy" -O binary -j .text "$OUT/das-m0nkey.elf" "$OUT/text.bin"
+          "$TC/common/bin/objcopy" -O binary -j .data "$OUT/das-m0nkey.elf" "$OUT/data.bin"
+          "$TC/common/bin/objcopy" -O binary -j .ram_text "$OUT/das-m0nkey.elf" "$OUT/rt.bin"
+          ls -lh "$OUT/"
+
+      - name: Upload das-m0nkey.elf artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: das-m0nkey-fm1-build
+          path: build-fm1/das-m0nkey.elf
