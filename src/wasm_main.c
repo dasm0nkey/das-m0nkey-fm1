@@ -110,6 +110,9 @@ uint8_t *wasm_get_fb(void) {
         knobs[1],
         knobs[2],
         knobs[3],
+        0.85f, // cutoff
+        0.15f, // fm_ratio
+        0.0f,  // ring_mod
         synth_is_burst_active(),
         current_octave
     );
