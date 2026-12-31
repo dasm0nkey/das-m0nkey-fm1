@@ -63,6 +63,8 @@ typedef struct {
     float drift;       // Knob 2: Pitch wobble / tape-speed instability
     float bit_crush;   // Knob 3: Sample-rate reduction & lo-fi grit
     float noise_floor; // Knob 4: CRT hiss + occasional dial-up data bursts
+    float cutoff;      // Knob 5: Hallway low-pass filter (0.0 muffled -> 1.0 open)
+    float fm_ratio;    // Knob 6: FM modulator ratio (0.0 harmonic -> 1.0 metallic)
 } SynthParams;
 
 // Single Asynchronous Tape-Loop Voice
@@ -194,7 +196,18 @@ void synth_set_params(float grit, float drift, float crush, float noise) {
     params.bit_crush   = crush;
     params.noise_floor = noise;
 }
+static float lp_state = 0.0f;
 
+void synth_set_extra_params(float cutoff, float fm_ratio) {
+    params.cutoff   = cutoff;
+    params.fm_ratio = fm_ratio;
+}
+
+static inline float apply_lowpass(float in, float cutoff) {
+    float a = 0.015f + (cutoff * cutoff) * 0.85f;
+    lp_state += a * (in - lp_state);
+    return lp_state;
+}
 
 static inline float process_data_burst(float noise_knob) {
     if (noise_knob < 0.05f) return 0.0f;
@@ -261,11 +274,12 @@ static float    warble_phase    = 0.0f;
 // Slow LFO for tape wobble
 void synth_process(float *out_buffer, uint32_t num_samples) {
     uint32_t crush_step = 1 + (uint32_t)(params.bit_crush * 7.0f);
-    float    mod_index  = 0.6f + (params.fm_grit * 5.5f); // Always has a warm base hum
-    float    drift_amt  = params.drift * 0.025f;
+    float mod_index = 0.6f + (params.fm_grit * 5.5f); // Always has a warm base hum
+    float drift_amt = params.drift * 0.025f;
+    float fm_ratio  = 0.5f + (params.fm_ratio * 3.5f); // 0.5x warm sub -> 4.0x glassy/metallic
 
-    // Low-pass filter opens up slightly as you raise FM Grit
-    float lp_cutoff = 0.08f + (params.fm_grit * 0.35f);
+    // Independent hallway low-pass filter (still opens slightly with FM Grit if you want)
+    float lp_cutoff = 0.015f + (params.cutoff * params.cutoff) * 0.85f;
 
     for (uint32_t s = 0; s < num_samples; s++) {
         float mix = 0.0f;
@@ -292,8 +306,7 @@ void synth_process(float *out_buffer, uint32_t num_samples) {
 
             // Main frequency + a slightly detuned twin for thick synth beating
             float freq     = v->base_freq * pitch_mod;
-            float mod_freq = freq * 1.003f; // Near-unison ratio gives a warm electric hum
-
+            float mod_freq = freq * fm_ratio; // Encoder 5: sub-octave hum -> glassy metallic
             v->mod_phase += (TWO_PI * mod_freq) / SAMPLE_RATE;
             if (v->mod_phase >= TWO_PI) v->mod_phase -= TWO_PI;
 
