@@ -238,9 +238,17 @@ void fm1_cstart(void) {
     oled_ui_show_splash();
 
     int rc = fm1_audio_init(dma_buf, AUDIO_HALF_WORDS, audio_isr, 3);
-    (void)rc;
+ if (rc != 0) {
+     /* Solid YELLOW screen = fm1_audio_init() returned an error */
+     fm1_lcd_fill_rect(0, 0, FM1_LCD_WIDTH, FM1_LCD_HEIGHT, 0xFFE0u);
+     while (1) { fm1_wdt_feed(); }
+ }
 
-    fm1_irq_enable_all();
+ /* Solid BLUE screen for 1.5s = fm1_audio_init() succeeded, about to enable IRQs */
+ fm1_lcd_fill_rect(0, 0, FM1_LCD_WIDTH, FM1_LCD_HEIGHT, 0x001Fu);
+ fm1_delay_ms(1500);
+
+ fm1_irq_enable_all();
 
     /* Clear background cleanly before main loop */
     fm1_lcd_fill_rect(0, 0, FM1_LCD_WIDTH, FM1_LCD_HEIGHT, COLOR_BG);
