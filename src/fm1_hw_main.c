@@ -177,7 +177,7 @@ void bsp_delay_ms(uint32_t ms) {
 }
 
 /* --------------------------------------------------------------------------
- * Audio DMA ISR (stereo int32 Q23)
+ * Audio DMA ISR (stereo int32 Q23) — Step 1: silent test
  * -------------------------------------------------------------------------- */
 void fm1_alnk0_irq(void) {}
 
@@ -188,12 +188,12 @@ static void audio_isr(void) {
     uint32_t half = fm1_audio_free_half();
     int32_t *dst  = &dma_buf[half * AUDIO_HALF_WORDS];
 
-    synth_process(synth_buf, AUDIO_FRAMES);
+    for (uint32_t i = 0; i < AUDIO_HALF_WORDS; i++) {
+        dst[i] = 0;
+    }
 
-    for (uint32_t i = 0; i < AUDIO_FRAMES; i++) {
-        float s = synth_buf[i];
-        if (s > 1.0f)  s = 1.0f;
-        if (s < -1.0f) s = -1.0f;
+    fm1_audio_ack_half();
+}
 
         /* Convert float (-1..1) to Q23 signed 24-bit in int32 */
         int32_t q23 = (int32_t)(s * 8388607.0f);
@@ -244,7 +244,6 @@ void fm1_cstart(void) {
 
     oled_ui_show_splash();
 
-    /* Temporarily skip audio DMA IRQ to verify UI + controls run stably */
     /* int rc = fm1_audio_init(dma_buf, AUDIO_HALF_WORDS, audio_isr, 3); */
     /* (void)rc; */
 
