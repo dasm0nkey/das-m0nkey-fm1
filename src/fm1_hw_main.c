@@ -189,8 +189,17 @@ void fm1_alnk0_irq(void) {
         uint32_t half = fm1_audio_free_half();
         int32_t *dst  = &dma_buf[half * AUDIO_HALF_WORDS];
 
-        for (uint32_t i = 0; i < AUDIO_HALF_WORDS; i++) {
-            dst[i] = 0;
+        synth_process(synth_buf, AUDIO_FRAMES);
+
+        for (uint32_t i = 0; i < AUDIO_FRAMES; i++) {
+            float s = synth_buf[i];
+            if (s > 1.0f)  s = 1.0f;
+            if (s < -1.0f) s = -1.0f;
+
+            /* Convert float (-1..1) to Q23 signed 24-bit in int32 */
+            int32_t q23 = (int32_t)(s * 8388607.0f);
+            dst[i * 2u]      = q23;
+            dst[i * 2u + 1u] = q23;
         }
 
         fm1_audio_ack_half();
