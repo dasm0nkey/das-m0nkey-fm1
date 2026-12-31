@@ -94,7 +94,7 @@ typedef struct {
 } DataBurst;
 
 static Voice       voices[MAX_VOICES];
-static SynthParams params = { 0.35f, 0.25f, 0.15f, 0.25f };
+static SynthParams params = { 0.35f, 0.25f, 0.15f, 0.25f, 0.85f, 0.15f, 0.0f };
 static DataBurst   burst  = { (uint32_t)(SAMPLE_RATE * 4.0f), 0, 0, 147, 0.0f, 1650.0f, false };
 
 // Bit-crusher state
@@ -202,7 +202,7 @@ void synth_set_extra_params(float cutoff, float fm_ratio) {
     params.cutoff   = cutoff;
     params.fm_ratio = fm_ratio;
 }
-
+void synth_set_ring_mod(float amount);
 
 
 static inline float process_data_burst(float noise_knob) {
