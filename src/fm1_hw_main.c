@@ -28,10 +28,6 @@ extern uint32_t _rt_start[], _rt_end[], _rt_load[];
 #define COLOR_FG           0xFFFFu /* white */
 #define COLOR_RED          0xF800u /* fault indicator */
 
-/* Center the 128x64 UI on the 240x240 ST7789 panel */
-#define LCD_OFF_X          ((FM1_LCD_WIDTH - OLED_W) / 2u)   /* 56 */
-#define LCD_OFF_Y          ((FM1_LCD_HEIGHT - OLED_H) / 2u)  /* 88 */
-
 /* Stereo Q23 ping-pong buffer in AC79 SRAM */
 static int32_t __attribute__((aligned(4))) dma_buf[2u * AUDIO_HALF_WORDS];
 static float synth_buf[AUDIO_FRAMES];
@@ -115,7 +111,7 @@ static inline int fb_get_pixel(int x, int y) {
 }
 
 /* --------------------------------------------------------------------------
- * bsp_oled.h implementation -> ST7789 via felucca-bsp fm1_lcd.h
+ * bsp_oled.h implementation -> ST7789 via felucca-bsp fm1_lcd.h (2x scaled)
  * -------------------------------------------------------------------------- */
 void bsp_oled_clear(void) {
     for (uint32_t i = 0; i < sizeof(oled_fb); i++)
@@ -123,12 +119,19 @@ void bsp_oled_clear(void) {
 }
 
 void bsp_oled_flush(void) {
-    static uint16_t line_buf[OLED_W];
+    /* 128x64 scaled 2x = 256x128; center horizontally in 240px by skipping 4px per side */
+    static uint16_t line_buf[FM1_LCD_WIDTH];
+    const uint32_t y_off = (FM1_LCD_HEIGHT - (OLED_H * 2u)) / 2u; /* 56 */
+
     for (int y = 0; y < OLED_H; y++) {
-        for (int x = 0; x < OLED_W; x++) {
-            line_buf[x] = fb_get_pixel(x, y) ? COLOR_FG : COLOR_BG;
+        for (int x = 0; x < 120; x++) {
+            uint16_t col = fb_get_pixel(x + 4, y) ? COLOR_FG : COLOR_BG;
+            line_buf[x * 2]     = col;
+            line_buf[x * 2 + 1] = col;
         }
-        fm1_lcd_blit(LCD_OFF_X, LCD_OFF_Y + (uint32_t)y, OLED_W, 1u, line_buf, OLED_W);
+        /* Draw each scaled row twice vertically */
+        fm1_lcd_blit(0u, y_off + (uint32_t)(y * 2),     FM1_LCD_WIDTH, 1u, line_buf, FM1_LCD_WIDTH);
+        fm1_lcd_blit(0u, y_off + (uint32_t)(y * 2 + 1), FM1_LCD_WIDTH, 1u, line_buf, FM1_LCD_WIDTH);
     }
 }
 
@@ -247,9 +250,7 @@ void fm1_cstart(void) {
 
     fm1_irq_enable_all();
 
-    /* CHECKPOINT 5: CYAN = boot & IRQs OK */
-    fm1_lcd_fill_rect(0, 160, 240, 40, 0x07FFu);
-    fm1_delay_ms(500);
+    /* Clear background cleanly before main loop */
     fm1_lcd_fill_rect(0, 0, FM1_LCD_WIDTH, FM1_LCD_HEIGHT, COLOR_BG);
 
     uint32_t ui_ticks = 0;
@@ -271,53 +272,4 @@ void fm1_cstart(void) {
             }
         }
 
-        /* Buttons: OCT-, OCT+, and button 2 as CLEAR ALL */
-        uint32_t released = 0;
-        uint32_t btn_edges = fm1_input_edges(&released);
-        (void)released;
-        if (btn_edges & (1u << FM1_BTN_OCT_DOWN)) {
-            if (current_octave > 1) current_octave--;
-        }
-        if (btn_edges & (1u << FM1_BTN_OCT_UP)) {
-            if (current_octave < 6) current_octave++;
-        }
-        if (btn_edges & (1u << 2)) {
-            synth_clear_all();
-        }
-
-        /* Encoders 0..3 -> Grit, Drift, Crush, Noise */
-        int32_t d0 = fm1_enc_take(0);
-        int32_t d1 = fm1_enc_take(1);
-        int32_t d2 = fm1_enc_take(2);
-        int32_t d3 = fm1_enc_take(3);
-        if (d0 || d1 || d2 || d3) {
-            knob_grit  = clamp01(knob_grit  + (float)d0 * 0.05f);
-            knob_drift = clamp01(knob_drift + (float)d1 * 0.05f);
-            knob_crush = clamp01(knob_crush + (float)d2 * 0.05f);
-            knob_noise = clamp01(knob_noise + (float)d3 * 0.05f);
-            synth_set_params(knob_grit, knob_drift, knob_crush, knob_noise);
-        }
-
-        /* Also allow MASTER pot (PB6) to live-adjust grit if moved */
-        int32_t master_raw = fm1_adc_read(FM1_ADC_MASTER);
-        if (master_raw >= 0) {
-            knob_grit = (float)master_raw / 1023.0f;
-            synth_set_params(knob_grit, knob_drift, knob_crush, knob_noise);
-        }
-
-        if (++ui_ticks >= 50u) {
-            ui_ticks = 0;
-            bool        active[4];
-            const char *names[4];
-            float       progress[4];
-            for (int i = 0; i < 4; i++) {
-                active[i]   = synth_is_voice_active(i);
-                names[i]    = synth_get_note_name(i);
-                progress[i] = synth_get_loop_progress(i);
-            }
-            oled_ui_render(active, names, progress,
-                           knob_grit, knob_drift, knob_crush, knob_noise,
-                           synth_is_burst_active(), current_octave);
-        }
-    }
-}
+        /* Buttons
