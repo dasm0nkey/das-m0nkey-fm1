@@ -184,14 +184,9 @@ jobs:
           rm -rf "$LDR"; mkdir -p "$LDR"
 
           $CC -c felucca-bsp/loader/crt0_ldr.S -o "$LDR/crt0_ldr.o"
-          for src in loader.c ldr_core.c ldr_leds.c ldr_screen.c; do
-            $CC -Os -ffunction-sections -fno-builtin -Wall -Wno-unused-function -Ifelucca-bsp/chip -Ifelucca-bsp/boards/fm1 -Ifelucca-bsp/loader -c "felucca-bsp/loader/$src" -o "$LDR/${src%.c}.o"
-          done
-          for src in usb.c ota.c libc.c; do
-            $CC -Os -ffunction-sections -fno-builtin -Wall -Wno-unused-function -Ifelucca-bsp/chip -Ifelucca-bsp/boards/fm1 -Ifelucca-bsp/loader -c "felucca-bsp/chip/$src" -o "$LDR/${src%.c}.o"
-          done
+          $CC -Os -ffunction-sections -fno-builtin -Wall -Wno-unused-function -Ifelucca-bsp/chip -Ifelucca-bsp/boards/fm1 -Ifelucca-bsp/loader -c felucca-bsp/loader/loader.c -o "$LDR/loader.o"
 
-          "$TC/pi32v2/bin/ld" --gc-sections -e _start -T felucca-bsp/loader/loader.ld "$LDR/crt0_ldr.o" "$LDR/loader.o" "$LDR/ldr_core.o" "$LDR/ldr_leds.o" "$LDR/ldr_screen.o" "$LDR/usb.o" "$LDR/ota.o" "$LDR/libc.o" -o "$LDR/ota.elf"
+          "$TC/pi32v2/bin/ld" --gc-sections -e _start -T felucca-bsp/loader/loader.ld "$LDR/crt0_ldr.o" "$LDR/loader.o" -o "$LDR/ota.elf"
 
           "$TC/common/bin/objcopy" -O binary "$LDR/ota.elf" build-fm1/ota.bin
 
