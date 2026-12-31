@@ -197,7 +197,7 @@ void fm1_alnk0_irq(void) {
             if (s < -1.0f) s = -1.0f;
 
             /* Convert float (-1..1) to Q23 signed 24-bit in int32 */
-            int32_t q23 = (int32_t)(s * 4194303.0f);  /* 0.5x headroom, Q23 */
+            int32_t q23 = (int32_t)(s * 4194303.0f); /* 0.5x headroom, Q23 */
             dst[i * 2u]      = q23;
             dst[i * 2u + 1u] = q23;
         }
