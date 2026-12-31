@@ -304,4 +304,13 @@ void fm1_cstart(void) {
             const char *names[4];
             float       progress[4];
             for (int i = 0; i < 4; i++) {
-                active[i]   = synth_is
+                active[i]   = synth_is_voice_active(i);
+                names[i]    = synth_get_note_name(i);
+                progress[i] = synth_get_loop_progress(i);
+            }
+            oled_ui_render(active, names, progress,
+                           knob_grit, knob_drift, knob_crush, knob_noise,
+                           synth_is_burst_active(), current_octave);
+        }
+    }
+}
