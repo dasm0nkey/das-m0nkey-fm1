@@ -77,13 +77,15 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.jieli/toolchain
-          key: jieli-pi32v2-toolchain-v1
+          key: jieli-pi32v2-toolchain-v2
 
       - name: Fetch JieLi pi32v2 toolchain
-        if: steps.cache-jieli.outputs.cache-hit != 'true'
         run: |
-          chmod +x felucca-ref/tools/get_toolchain.sh
-          felucca-ref/tools/get_toolchain.sh ~/.jieli
+          if [ ! -x ~/.jieli/toolchain/pi32v2/bin/clang ]; then
+            rm -rf ~/.jieli/toolchain
+            chmod +x felucca-ref/tools/get_toolchain.sh
+            felucca-ref/tools/get_toolchain.sh ~/.jieli
+          fi
 
       - name: Build hwtest.bin
         run: |
@@ -108,31 +110,4 @@ jobs:
           $CC -Os -ffunction-sections -fno-builtin -Wall -Wno-unused-function \
             -Isrc -Ifelucca-bsp/chip -Ifelucca-bsp/boards/fm1 \
             -c src/synth.c -o "$OUT/synth.o"
-          $CC -Os -ffunction-sections -fno-builtin -Wall -Wno-unused-function \
-            -Isrc -Ifelucca-bsp/chip -Ifelucca-bsp/boards/fm1 \
-            -c src/oled_ui.c -o "$OUT/oled_ui.o"
-          $CC -Os -ffunction-sections -fno-builtin -Wall -Wno-unused-function \
-            -Isrc -Ifelucca-bsp/chip -Ifelucca-bsp/boards/fm1 \
-            -c src/fm1_hw_main.c -o "$OUT/fm1_hw_main.o"
-          RT_LIB=$(find "$TC/pi32v2/lib" -name "libcompiler_rt.a" -o -name "libgcc.a" | head -n 1)
-          echo "Linking runtime lib: $RT_LIB"
-          "$TC/pi32v2/bin/ld" --gc-sections -e _start -T felucca-bsp/examples/hwtest/app.ld \
-            "$OUT/crt0.o" "$OUT/vec.o" "$OUT/isr.o" \
-            "$OUT/synth.o" "$OUT/oled_ui.o" "$OUT/fm1_hw_main.o" \
-            $RT_LIB \
-            -o "$OUT/das-m0nkey.elf"
-          "$TC/common/bin/objcopy" -O binary -j .text "$OUT/das-m0nkey.elf" "$OUT/text.bin"
-          "$TC/common/bin/objcopy" -O binary -j .data "$OUT/das-m0nkey.elf" "$OUT/data.bin"
-          "$TC/common/bin/objcopy" -O binary -j .ram_text "$OUT/das-m0nkey.elf" "$OUT/rt.bin"
-          ls -lh "$OUT/"
-
-      - name: Upload das-m0nkey.elf artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: das-m0nkey-fm1-build
-          path: build-fm1/das-m0nkey.elf
-
-      - name: Inspect fm1_lcd.h drawing functions
-        run: |
-          echo "=== fm1_lcd.h (drawing API) ==="
-          tail -n +40 felucca-bsp/boards/fm1/fm1_lcd.h
+          $CC -Os -ffunction-sections -fno-
