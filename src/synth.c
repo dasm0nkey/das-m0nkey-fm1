@@ -43,6 +43,12 @@
       int i = (int)x;
       return (float)(x < (float)i ? i - 1 : i);
   }
+  static inline float tanhf(float x) {
+      if (x < -3.0f) return -1.0f;
+      if (x >  3.0f) return  1.0f;
+      float x2 = x * x;
+      return x * (27.0f + x2) / (27.0f + 9.0f * x2);
+  }
 #endif
 #include <stdint.h>
 #include <stdbool.h>
