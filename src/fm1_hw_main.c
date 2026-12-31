@@ -228,21 +228,42 @@ void fm1_cstart(void) {
         *d = *s;
 
     fm1_lcd_init();
+    fm1_lcd_init();
     fm1_lcd_fill_rect(0, 0, FM1_LCD_WIDTH, FM1_LCD_HEIGHT, COLOR_BG);
     fm1_lcd_backlight(1);
+
+    /* CHECKPOINT 1: GREEN = LCD & backlight OK */
+    fm1_lcd_fill_rect(0, 0, 240, 40, 0x07E0u);
+    fm1_delay_ms(500);
 
     fm1_input_init();
     fm1_adc_init();
 
+    /* CHECKPOINT 2: BLUE = input & ADC OK */
+    fm1_lcd_fill_rect(0, 40, 240, 40, 0x001Fu);
+    fm1_delay_ms(500);
+
     synth_init();
     synth_set_params(knob_grit, knob_drift, knob_crush, knob_noise);
 
+    /* CHECKPOINT 3: YELLOW = synth_init OK */
+    fm1_lcd_fill_rect(0, 80, 240, 40, 0xFFE0u);
+    fm1_delay_ms(500);
+
     oled_ui_show_splash();
+
+    /* CHECKPOINT 4: WHITE = splash OK */
+    fm1_lcd_fill_rect(0, 120, 240, 40, 0xFFFFu);
+    fm1_delay_ms(500);
 
     /* Start stereo DMA audio at 44.1 kHz (matches FM1_AUDIO_RATE) */
     int rc = fm1_audio_init(dma_buf, AUDIO_HALF_WORDS, audio_isr, 3);
     (void)rc;
 
+    fm1_irq_enable_all();
+
+    /* CHECKPOINT 5: CYAN = audio & IRQs OK */
+    fm1_lcd_fill_rect(0, 160, 240, 40, 0x07FFu);
     fm1_irq_enable_all();
 
     uint32_t ui_ticks = 0;
