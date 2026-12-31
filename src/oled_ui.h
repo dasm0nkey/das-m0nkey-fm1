@@ -10,6 +10,7 @@ void oled_ui_render(
     const char *note_names[4],
     const float loop_progress[4],
     float grit, float drift, float crush, float noise,
+    float cutoff, float fm_ratio, float ring_mod,
     bool  data_burst_active,
     int   current_octave
 );
