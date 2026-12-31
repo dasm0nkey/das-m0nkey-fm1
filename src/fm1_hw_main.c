@@ -8,10 +8,14 @@
 
 #include "fm1_sys.h"
 #include "fm1_time.h"
+#include "fm1_irq.h"
 #include "fm1_lcd.h"
 #include "fm1_audio.h"
 #include "fm1_adc.h"
 #include "fm1_input.h"
+
+extern uint32_t _data_start[], _data_end[], _data_load[], _bss_start[], _bss_end[];
+extern uint32_t _rt_start[], _rt_end[], _rt_load[];
 
 #define AUDIO_HALF_WORDS   128u   /* 64 stereo frames per DMA half */
 #define AUDIO_FRAMES       (AUDIO_HALF_WORDS / 2u)
@@ -22,6 +26,7 @@
 /* RGB565 das.m0nkey palette */
 #define COLOR_BG           0x18E3u /* dark grey */
 #define COLOR_FG           0xFFFFu /* white */
+#define COLOR_RED          0xF800u /* fault indicator */
 
 /* Center the 128x64 UI on the 240x240 ST7789 panel */
 #define LCD_OFF_X          ((FM1_LCD_WIDTH - OLED_W) / 2u)   /* 56 */
@@ -195,23 +200,39 @@ static void audio_isr(void) {
 }
 
 /* --------------------------------------------------------------------------
- * Fault Handler (required by fm1_irq.h)
+ * Fault Handler (required by fm1_irq.h) — red screen + reboot on crash
  * -------------------------------------------------------------------------- */
 static void fm1_fault(const fm1_crash_t *c) {
     (void)c;
-    while (1) { }
+    fm1_lcd_backlight(1);
+    fm1_lcd_fill_rect(0, 0, FM1_LCD_WIDTH, FM1_LCD_HEIGHT, COLOR_RED);
+    fm1_delay_ms(1500);
+    fm1_reboot();
 }
 
 /* --------------------------------------------------------------------------
  * Hardware Entry Point (called by crt0.S)
  * -------------------------------------------------------------------------- */
 void fm1_cstart(void) {
-    fm1_adc_init();
-    fm1_lcd_init();
-    fm1_input_init();
+    uint32_t *s, *d;
 
-    /* Paint full 240x240 ST7789 background dark grey */
+    fm1_time_init();
+    fm1_wdt_arm(0x0D);
+    fm1_irq_init();
+
+    for (d = _bss_start; d < _bss_end; d++)
+        *d = 0;
+    for (s = _data_load, d = _data_start; d < _data_end; s++, d++)
+        *d = *s;
+    for (s = _rt_load, d = _rt_start; d < _rt_end; s++, d++)
+        *d = *s;
+
+    fm1_lcd_init();
     fm1_lcd_fill_rect(0, 0, FM1_LCD_WIDTH, FM1_LCD_HEIGHT, COLOR_BG);
+    fm1_lcd_backlight(1);
+
+    fm1_input_init();
+    fm1_adc_init();
 
     synth_init();
     synth_set_params(knob_grit, knob_drift, knob_crush, knob_noise);
@@ -222,9 +243,13 @@ void fm1_cstart(void) {
     int rc = fm1_audio_init(dma_buf, AUDIO_HALF_WORDS, audio_isr, 3);
     (void)rc;
 
+    fm1_irq_enable_all();
+
     uint32_t ui_ticks = 0;
 
     while (1) {
+        fm1_wdt_feed();
+
         /* Poll the 11x6 key, button, and encoder matrix */
         fm1_input_scan();
 
@@ -233,7 +258,6 @@ void fm1_cstart(void) {
         if (note_edges) {
             for (int k = 0; k < 27; k++) {
                 if (note_edges & (1u << k)) {
-                    /* Map FM-1 keys (0..26 = F3..G5) to MIDI note using current_octave */
                     uint8_t midi_note = (uint8_t)((current_octave * 12) + 17 + k);
                     synth_toggle_note(midi_note);
                 }
@@ -280,13 +304,4 @@ void fm1_cstart(void) {
             const char *names[4];
             float       progress[4];
             for (int i = 0; i < 4; i++) {
-                active[i]   = synth_is_voice_active(i);
-                names[i]    = synth_get_note_name(i);
-                progress[i] = synth_get_loop_progress(i);
-            }
-            oled_ui_render(active, names, progress,
-                           knob_grit, knob_drift, knob_crush, knob_noise,
-                           synth_is_burst_active(), current_octave);
-        }
-    }
-}
+                active[i]   = synth_is
