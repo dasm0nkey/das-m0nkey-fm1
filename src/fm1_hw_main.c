@@ -364,8 +364,9 @@ void fm1_cstart(void) {
                 progress[i] = synth_get_loop_progress(i);
             }
             oled_ui_render(active, names, progress,
-                           knob_grit, knob_drift, knob_crush, knob_noise,
-                           synth_is_burst_active(), current_octave);
+                       knob_grit, knob_drift, knob_crush, knob_noise,
+                       knob_cutoff, knob_ratio, knob_ring,
+                       synth_is_burst_active(), current_octave);
         }
     }
 }
