@@ -179,7 +179,7 @@ void bsp_delay_ms(uint32_t ms) {
 /* --------------------------------------------------------------------------
  * Audio DMA ISR (stereo int32 Q23) — Step 1: silent test
  * -------------------------------------------------------------------------- */
-extern void fm1_alnk0_isr(void);
+extern void isr_alnk0(void);
 
 void fm1_alnk0_irq(void) {
     uint8_t p = fm1_audio_pending();
@@ -238,7 +238,7 @@ void fm1_cstart(void) {
 
     oled_ui_show_splash();
 
-    int rc = fm1_audio_init(dma_buf, AUDIO_HALF_WORDS, fm1_alnk0_isr, 3);
+    int rc = fm1_audio_init(dma_buf, AUDIO_HALF_WORDS, isr_alnk0, 3);
  if (rc != 0) {
      /* Solid YELLOW screen = fm1_audio_init() returned an error */
      fm1_lcd_fill_rect(0, 0, FM1_LCD_WIDTH, FM1_LCD_HEIGHT, 0xFFE0u);
