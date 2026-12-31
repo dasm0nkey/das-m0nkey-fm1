@@ -1,7 +1,32 @@
 #include "oled_ui.h"
 #include "bsp_oled.h"
 #include "synth.h"
-#include <stdio.h>
+#ifdef __EMSCRIPTEN__
+  #include <stdio.h>
+#else
+  /* Minimal freestanding snprintf replacement for JieLi pi32v2 (no stdio.h) */
+  static int mini_snprintf(char *buf, unsigned int size, const char *fmt, int val) {
+      (void)fmt;
+      if (size == 0) return 0;
+      char tmp[16];
+      int  pos = 0;
+      unsigned int n = (val < 0) ? (unsigned int)(-val) : (unsigned int)val;
+      if (n == 0) {
+          tmp[pos++] = '0';
+      } else {
+          while (n > 0 && pos < 15) {
+              tmp[pos++] = (char)('0' + (n % 10u));
+              n /= 10u;
+          }
+      }
+      unsigned int out = 0;
+      if (val < 0 && out + 1 < size) buf[out++] = '-';
+      while (pos > 0 && out + 1 < size) buf[out++] = tmp[--pos];
+      buf[out] = '\0';
+      return (int)out;
+  }
+  #define snprintf(buf, size, fmt, ...) mini_snprintf((buf), (size), (fmt), ##__VA_ARGS__)
+#endif
 
 // Helper: draw a simple 1-bit bordered progress bar
 static void draw_bar(int x, int y, int w, int h, float value) {
