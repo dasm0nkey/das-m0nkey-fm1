@@ -181,8 +181,6 @@ void bsp_delay_ms(uint32_t ms) {
  * -------------------------------------------------------------------------- */
 extern void isr_alnk0(void);
 
-static uint32_t test_phase = 0;
-
 void fm1_alnk0_irq(void) {
     uint8_t p = fm1_audio_pending();
     if (p & 0x70u) fm1_audio_ack_aux(p);
@@ -191,9 +189,15 @@ void fm1_alnk0_irq(void) {
         uint32_t half = fm1_audio_free_half();
         int32_t *dst  = &dma_buf[half * AUDIO_HALF_WORDS];
 
+        synth_process(synth_buf, AUDIO_FRAMES);
+
         for (uint32_t i = 0; i < AUDIO_FRAMES; i++) {
-            test_phase += 42781900u; /* ~440 Hz */
-            int32_t q23 = (test_phase & 0x80000000u) ? 4000 : -4000;
+            float s = synth_buf[i];
+            if (s > 1.0f)  s = 1.0f;
+            if (s < -1.0f) s = -1.0f;
+
+            /* Safe Q23 headroom (~ -26 dB) to prevent clipping */
+            int32_t q23 = (int32_t)(s * 419430.0f);
             dst[i * 2u]      = q23;
             dst[i * 2u + 1u] = q23;
         }
