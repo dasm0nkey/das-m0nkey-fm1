@@ -233,7 +233,9 @@ void fm1_cstart(void) {
         if (note_edges) {
             for (int k = 0; k < 27; k++) {
                 if (note_edges & (1u << k)) {
-                    synth_toggle_key(k, current_octave);
+                    /* Map FM-1 keys (0..26 = F3..G5) to MIDI note using current_octave */
+                    uint8_t midi_note = (uint8_t)((current_octave * 12) + 17 + k);
+                    synth_toggle_note(midi_note);
                 }
             }
         }
