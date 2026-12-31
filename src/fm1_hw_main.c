@@ -11,6 +11,7 @@
 #include "fm1_lcd.h"
 #include "fm1_audio.h"
 #include "fm1_adc.h"
+#include "fm1_input.h"
 
 #define AUDIO_HALF_WORDS   128u   /* 64 stereo frames per DMA half */
 #define AUDIO_FRAMES       (AUDIO_HALF_WORDS / 2u)
@@ -40,8 +41,14 @@ static float knob_crush = 0.15f;
 static float knob_noise = 0.25f;
 static int   current_octave = 3;
 
+static float clamp01(float v) {
+    if (v < 0.0f) return 0.0f;
+    if (v > 1.0f) return 1.0f;
+    return v;
+}
+
 /* --------------------------------------------------------------------------
- * Minimal 3x5 / 5x7 uppercase+digit font helper (ASCII 32..95)
+ * Minimal 5x7 uppercase+digit font helper (ASCII 32..95)
  * -------------------------------------------------------------------------- */
 static uint8_t font_row_mask(char ch, int row) {
     if (ch >= 'a' && ch <= 'z') ch = (char)(ch - 'a' + 'A');
@@ -201,6 +208,7 @@ static void fm1_fault(const fm1_crash_t *c) {
 void fm1_cstart(void) {
     fm1_adc_init();
     fm1_lcd_init();
+    fm1_input_init();
 
     /* Paint full 240x240 ST7789 background dark grey */
     fm1_lcd_fill_rect(0, 0, FM1_LCD_WIDTH, FM1_LCD_HEIGHT, COLOR_BG);
@@ -217,7 +225,47 @@ void fm1_cstart(void) {
     uint32_t ui_ticks = 0;
 
     while (1) {
-        /* Read MASTER pot (PB6) as a live grit control */
+        /* Poll the 11x6 key, button, and encoder matrix */
+        fm1_input_scan();
+
+        /* Note keys (bits 0..26 = F3..G5) toggle latched voices */
+        uint32_t note_edges = fm1_input_note_edges();
+        if (note_edges) {
+            for (int k = 0; k < 27; k++) {
+                if (note_edges & (1u << k)) {
+                    synth_toggle_key(k, current_octave);
+                }
+            }
+        }
+
+        /* Buttons: OCT-, OCT+, and button 2 as CLEAR ALL */
+        uint32_t released = 0;
+        uint32_t btn_edges = fm1_input_edges(&released);
+        (void)released;
+        if (btn_edges & (1u << FM1_BTN_OCT_DOWN)) {
+            if (current_octave > 1) current_octave--;
+        }
+        if (btn_edges & (1u << FM1_BTN_OCT_UP)) {
+            if (current_octave < 6) current_octave++;
+        }
+        if (btn_edges & (1u << 2)) {
+            synth_clear_all();
+        }
+
+        /* Encoders 0..3 -> Grit, Drift, Crush, Noise */
+        int32_t d0 = fm1_enc_take(0);
+        int32_t d1 = fm1_enc_take(1);
+        int32_t d2 = fm1_enc_take(2);
+        int32_t d3 = fm1_enc_take(3);
+        if (d0 || d1 || d2 || d3) {
+            knob_grit  = clamp01(knob_grit  + (float)d0 * 0.05f);
+            knob_drift = clamp01(knob_drift + (float)d1 * 0.05f);
+            knob_crush = clamp01(knob_crush + (float)d2 * 0.05f);
+            knob_noise = clamp01(knob_noise + (float)d3 * 0.05f);
+            synth_set_params(knob_grit, knob_drift, knob_crush, knob_noise);
+        }
+
+        /* Also allow MASTER pot (PB6) to live-adjust grit if moved */
         int32_t master_raw = fm1_adc_read(FM1_ADC_MASTER);
         if (master_raw >= 0) {
             knob_grit = (float)master_raw / 1023.0f;
