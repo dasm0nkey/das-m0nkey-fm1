@@ -111,6 +111,7 @@ void oled_ui_render(
     const char *note_names[4],
     const float loop_progress[4],
     float grit, float drift, float crush, float noise,
+    float cutoff, float fm_ratio, float ring_mod,
     bool  data_burst_active,
     int   current_octave
 ) {
@@ -140,14 +141,14 @@ void oled_ui_render(
 
     bsp_oled_draw_hline(0, 44, 128, 1);
 
-    // --- Bottom Band: 4 Knob Meters (y = 48..63) ---
-    const char *labels[4] = { "GRT", "DRF", "CRS", "NOS" };
-    const float vals[4]   = { grit, drift, crush, noise };
+    // --- Bottom Band: All 7 Knob Meters (y = 47..58) ---
+    const char *labels[7] = { "G", "D", "C", "N", "CT", "RT", "RM" };
+    const float vals[7]   = { grit, drift, crush, noise, cutoff, fm_ratio, ring_mod };
 
-    for (int k = 0; k < 4; k++) {
-        int x = k * 32;
-        bsp_oled_draw_text(x + 2, 48, labels[k]);
-        draw_bar(x + 2, 57, 28, 5, vals[k]);
+    for (int k = 0; k < 7; k++) {
+        int x = 1 + (k * 18);
+        bsp_oled_draw_text(x + 2, 47, labels[k]);
+        draw_bar(x, 55, 16, 4, vals[k]);
     }
 // --- Subtle bottom activity / pulse strip ---
     static uint32_t ui_tick = 0;
