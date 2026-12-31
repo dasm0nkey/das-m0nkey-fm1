@@ -184,14 +184,6 @@ void fm1_alnk0_irq(void) {}
 static void audio_isr(void) {
     uint8_t p = fm1_audio_pending();
     if (p & 0x70u) fm1_audio_ack_aux(p);
-
-    uint32_t half = fm1_audio_free_half();
-    int32_t *dst  = &dma_buf[half * AUDIO_HALF_WORDS];
-
-    for (uint32_t i = 0; i < AUDIO_HALF_WORDS; i++) {
-        dst[i] = 0;
-    }
-
     fm1_audio_ack_half();
 }
 
