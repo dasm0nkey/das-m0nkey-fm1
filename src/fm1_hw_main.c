@@ -196,13 +196,6 @@ static void audio_isr(void) {
 }
 
         /* Convert float (-1..1) to Q23 signed 24-bit in int32 */
-        int32_t q23 = (int32_t)(s * 8388607.0f);
-        dst[i * 2u]      = q23;
-        dst[i * 2u + 1u] = q23;
-    }
-
-    fm1_audio_ack_half();
-}
 
 /* --------------------------------------------------------------------------
  * Fault Handler (required by fm1_irq.h) — red screen + reboot on crash
