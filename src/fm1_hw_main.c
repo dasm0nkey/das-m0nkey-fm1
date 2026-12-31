@@ -179,14 +179,23 @@ void bsp_delay_ms(uint32_t ms) {
 /* --------------------------------------------------------------------------
  * Audio DMA ISR (stereo int32 Q23) — Step 1: silent test
  * -------------------------------------------------------------------------- */
-void fm1_alnk0_irq(void) {}
+extern void fm1_alnk0_isr(void);
 
-static void audio_isr(void) {
+void fm1_alnk0_irq(void) {
     uint8_t p = fm1_audio_pending();
     if (p & 0x70u) fm1_audio_ack_aux(p);
-    fm1_audio_ack_half();
-}
 
+    if (p & FM1_AUDIO_HALF) {
+        uint32_t half = fm1_audio_free_half();
+        int32_t *dst  = &dma_buf[half * AUDIO_HALF_WORDS];
+
+        for (uint32_t i = 0; i < AUDIO_HALF_WORDS; i++) {
+            dst[i] = 0;
+        }
+
+        fm1_audio_ack_half();
+    }
+}
         /* Convert float (-1..1) to Q23 signed 24-bit in int32 */
 
 /* --------------------------------------------------------------------------
@@ -229,7 +238,7 @@ void fm1_cstart(void) {
 
     oled_ui_show_splash();
 
-    int rc = fm1_audio_init(dma_buf, AUDIO_HALF_WORDS, audio_isr, 3);
+    int rc = fm1_audio_init(dma_buf, AUDIO_HALF_WORDS, fm1_alnk0_isr, 3);
  if (rc != 0) {
      /* Solid YELLOW screen = fm1_audio_init() returned an error */
      fm1_lcd_fill_rect(0, 0, FM1_LCD_WIDTH, FM1_LCD_HEIGHT, 0xFFE0u);
