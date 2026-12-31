@@ -123,3 +123,8 @@ jobs:
         with:
           name: das-m0nkey-fm1-build
           path: build-fm1/das-m0nkey.elf
+
+      - name: Inspect fm1_lcd.h drawing functions
+        run: |
+          echo "=== fm1_lcd.h (drawing API) ==="
+          tail -n +40 felucca-bsp/boards/fm1/fm1_lcd.h
