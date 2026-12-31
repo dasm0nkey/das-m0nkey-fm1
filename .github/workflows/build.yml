@@ -144,3 +144,57 @@ jobs:
           path: |
             build-fm1/das-m0nkey.elf
             build-fm1/das-m0nkey.bin
+    
+      - name: Cache JieLi AC79 SDK
+        uses: actions/cache@v4
+        with:
+          path: ~/.jieli/ac79-sdk
+          key: jieli-ac79-sdk-d179b448
+
+      - name: Fetch JieLi AC79 SDK
+        run: |
+          if [ ! -f ~/.jieli/ac79-sdk/cpu/wl82/tools/uboot.boot ]; then
+            chmod +x felucca-bsp/tools/get_sdk.sh
+            felucca-bsp/tools/get_sdk.sh ~/.jieli/ac79-sdk
+          fi
+
+      - name: Build ota.bin and package das-m0nkey.fwsc
+        run: |
+          TC=~/.jieli/toolchain
+          CC="$TC/pi32v2/bin/clang -target pi32v2"
+          LDR=build-fm1/loader
+          rm -rf "$LDR"; mkdir -p "$LDR"
+
+          $CC -c felucca-bsp/loader/crt0_ldr.S -o "$LDR/crt0_ldr.o"
+          for src in loader.c ldr_core.c ldr_leds.c ldr_screen.c; do
+            $CC -Os -ffunction-sections -fno-builtin -Wall -Wno-unused-function \
+              -Ifelucca-bsp/chip -Ifelucca-bsp/boards/fm1 -Ifelucca-bsp/loader \
+              -c "felucca-bsp/loader/$src" -o "$LDR/${src%.c}.o"
+          done
+          for src in usb.c ota.c libc.c; do
+            $CC -Os -ffunction-sections -fno-builtin -Wall -Wno-unused-function \
+              -Ifelucca-bsp/chip -Ifelucca-bsp/boards/fm1 -Ifelucca-bsp/loader \
+              -c "felucca-bsp/chip/$src" -o "$LDR/${src%.c}.o"
+          done
+
+          "$TC/pi32v2/bin/ld" --gc-sections -e _start -T felucca-bsp/loader/loader.ld \
+            "$LDR/crt0_ldr.o" \
+            "$LDR/loader.o" "$LDR/ldr_core.o" "$LDR/ldr_leds.o" "$LDR/ldr_screen.o" \
+            "$LDR/usb.o" "$LDR/ota.o" "$LDR/libc.o" \
+            -o "$LDR/ota.elf"
+
+          "$TC/common/bin/objcopy" -O binary "$LDR/ota.elf" build-fm1/ota.bin
+
+          AC79_SDK=~/.jieli/ac79-sdk python3 felucca-bsp/tools/fm1pkg.py \
+            build-fm1/das-m0nkey.bin \
+            build-fm1/ota.bin \
+            build-fm1/das-m0nkey.fwsc \
+            --product FM-1_900
+
+          ls -lh build-fm1/ota.bin build-fm1/das-m0nkey.fwsc
+
+      - name: Upload das-m0nkey.fwsc artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: das-m0nkey-fm1-fwsc
+          path: build-fm1/das-m0nkey.fwsc
