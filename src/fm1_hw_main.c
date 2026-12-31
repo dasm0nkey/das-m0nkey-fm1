@@ -272,4 +272,53 @@ void fm1_cstart(void) {
             }
         }
 
-        /* Buttons
+       /* Buttons: OCT-, OCT+, and button 2 as CLEAR ALL */
+        uint32_t released = 0;
+        uint32_t btn_edges = fm1_input_edges(&released);
+        (void)released;
+        if (btn_edges & (1u << FM1_BTN_OCT_DOWN)) {
+            if (current_octave > 1) current_octave--;
+        }
+        if (btn_edges & (1u << FM1_BTN_OCT_UP)) {
+            if (current_octave < 6) current_octave++;
+        }
+        if (btn_edges & (1u << 2)) {
+            synth_clear_all();
+        }
+
+        /* Encoders 0..3 -> Grit, Drift, Crush, Noise */
+        int32_t d0 = fm1_enc_take(0);
+        int32_t d1 = fm1_enc_take(1);
+        int32_t d2 = fm1_enc_take(2);
+        int32_t d3 = fm1_enc_take(3);
+        if (d0 || d1 || d2 || d3) {
+            knob_grit  = clamp01(knob_grit  + (float)d0 * 0.05f);
+            knob_drift = clamp01(knob_drift + (float)d1 * 0.05f);
+            knob_crush = clamp01(knob_crush + (float)d2 * 0.05f);
+            knob_noise = clamp01(knob_noise + (float)d3 * 0.05f);
+            synth_set_params(knob_grit, knob_drift, knob_crush, knob_noise);
+        }
+
+        /* Also allow MASTER pot (PB6) to live-adjust grit if moved */
+        int32_t master_raw = fm1_adc_read(FM1_ADC_MASTER);
+        if (master_raw >= 0) {
+            knob_grit = (float)master_raw / 1023.0f;
+            synth_set_params(knob_grit, knob_drift, knob_crush, knob_noise);
+        }
+
+        if (++ui_ticks >= 50u) {
+            ui_ticks = 0;
+            bool        active[4];
+            const char *names[4];
+            float       progress[4];
+            for (int i = 0; i < 4; i++) {
+                active[i]   = synth_is_voice_active(i);
+                names[i]    = synth_get_note_name(i);
+                progress[i] = synth_get_loop_progress(i);
+            }
+            oled_ui_render(active, names, progress,
+                           knob_grit, knob_drift, knob_crush, knob_noise,
+                           synth_is_burst_active(), current_octave);
+        }
+    }
+}
